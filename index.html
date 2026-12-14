@@ -120,8 +120,8 @@
           </div>
 
           <!-- Canvas Stage -->
-          <div id="canvasWrapper" class="relative w-full aspect-video bg-slate-950 flex items-center justify-center overflow-hidden">
-            <canvas id="stageCanvas" width="854" height="480" class="max-w-full max-h-full w-full h-full object-contain cursor-crosshair"></canvas>
+          <div id="canvasWrapper" class="relative w-full min-h-[240px] max-h-[65vh] bg-slate-950 flex items-center justify-center overflow-hidden">
+            <canvas id="stageCanvas" width="854" height="480" class="block max-w-full max-h-[65vh] w-auto h-auto cursor-crosshair"></canvas>
             <!-- Hidden real video element -->
             <video id="sourceVideo" playsinline muted crossorigin="anonymous" class="hidden"></video>
           </div>
@@ -283,15 +283,19 @@
             <input id="marginSlider" type="range" min="85" max="165" step="5" value="115" class="w-full" />
           </div>
 
-          <!-- Tracking Toggles -->
-          <div class="pt-2 border-t border-slate-100 space-y-2.5">
-            <label class="flex items-center justify-between gap-2 cursor-pointer">
-              <div>
-                <span class="block text-xs font-semibold text-slate-700">手振れ補正＋自動追従</span>
-                <span class="block text-[11px] text-slate-500">カメラの揺れと子供の移動を自動追跡</span>
-              </div>
-              <input id="trackingToggle" type="checkbox" checked class="w-5 h-5 rounded accent-blue-600" />
-            </label>
+          <!-- Tracking Mode & Feather -->
+          <div class="pt-2 border-t border-slate-100 space-y-3">
+            <div>
+              <label for="trackingModeSelect" class="block text-xs font-semibold text-slate-700 mb-1.5">追従方式</label>
+              <select id="trackingModeSelect" class="w-full text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="auto">自動追従（手振れ補正＋キーフレーム補正）</option>
+                <option value="keyframe">キーフレーム補間のみ（手動指定・ズレ防止）</option>
+                <option value="fixed">固定（追従なし）</option>
+              </select>
+              <p id="trackingModeDesc" class="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                自動で追従しつつ、ドラッグ補正したキーフレームを書き出し時も確実に反映します。
+              </p>
+            </div>
 
             <label class="flex items-center justify-between gap-2 cursor-pointer">
               <div>
@@ -380,7 +384,8 @@
       const strengthValue = document.getElementById('strengthValue');
       const marginSlider = document.getElementById('marginSlider');
       const marginValue = document.getElementById('marginValue');
-      const trackingToggle = document.getElementById('trackingToggle');
+      const trackingModeSelect = document.getElementById('trackingModeSelect');
+      const trackingModeDesc = document.getElementById('trackingModeDesc');
       const featherToggle = document.getElementById('featherToggle');
 
       const exportBtn = document.getElementById('exportBtn');
@@ -448,7 +453,7 @@
         maskShape: 'ellipse', // 'ellipse' | 'rounded'
         strength: 18,
         marginScale: 1.15,
-        trackingEnabled: true,
+        trackingMode: 'auto', // 'auto' | 'keyframe' | 'fixed'
         featherEnabled: true,
         showOverlay: true,
         viewMode: 'processed', // 'processed' | 'split' | 'original'
@@ -906,11 +911,20 @@
         return 0.52 * nccScore + 0.48 * bhat;
       }
 
+      function cloneFeatures(feat) {
+        if (!feat) return null;
+        return {
+          patch: new Float32Array(feat.patch),
+          hist: new Float32Array(feat.hist)
+        };
+      }
+
       function updateTargetTemplate(target) {
         workCtx.drawImage(rawCanvas, 0, 0, WORK_W, WORK_H);
         const imgData = workCtx.getImageData(0, 0, WORK_W, WORK_H);
         const feat = extractPatchFeatures(imgData, WORK_W, WORK_H, target);
-        target.features = feat;
+        target.origFeatures = cloneFeatures(feat);
+        target.features = cloneFeatures(feat);
         target.confidence = 1.0;
         target.vx = 0;
         target.vy = 0;
@@ -919,56 +933,105 @@
       function recordKeyframe(target, t) {
         const roundedT = Math.round(t * 20) / 20;
         const existingIdx = target.keyframes.findIndex(k => Math.abs(k.t - roundedT) < 0.12);
-        const kf = { t: roundedT, x: target.x, y: target.y, w: target.w, h: target.h };
+        const kf = {
+          t: roundedT,
+          x: target.x,
+          y: target.y,
+          w: target.w,
+          h: target.h,
+          features: cloneFeatures(target.origFeatures || target.features)
+        };
         if (existingIdx >= 0) {
           target.keyframes[existingIdx] = kf;
         } else {
           target.keyframes.push(kf);
           target.keyframes.sort((a, b) => a.t - b.t);
         }
+        target.lastAppliedKfIndex = -1;
+      }
+
+      function getInterpolatedKeyframe(target, t) {
+        const kfs = target.keyframes;
+        if (!kfs || !kfs.length) return null;
+        if (t <= kfs[0].t) {
+          return { x: kfs[0].x, y: kfs[0].y, w: kfs[0].w, h: kfs[0].h, refKf: kfs[0], idx: 0, hasNext: kfs.length > 1, nextKf: kfs[1] || null };
+        }
+        if (t >= kfs[kfs.length - 1].t) {
+          const last = kfs[kfs.length - 1];
+          return { x: last.x, y: last.y, w: last.w, h: last.h, refKf: last, idx: kfs.length - 1, hasNext: false, nextKf: null };
+        }
+        for (let i = 0; i < kfs.length - 1; i++) {
+          if (t >= kfs[i].t && t <= kfs[i + 1].t) {
+            const ratio = (t - kfs[i].t) / Math.max(0.001, kfs[i + 1].t - kfs[i].t);
+            return {
+              x: kfs[i].x + (kfs[i + 1].x - kfs[i].x) * ratio,
+              y: kfs[i].y + (kfs[i + 1].y - kfs[i].y) * ratio,
+              w: kfs[i].w + (kfs[i + 1].w - kfs[i].w) * ratio,
+              h: kfs[i].h + (kfs[i + 1].h - kfs[i].h) * ratio,
+              refKf: kfs[i],
+              idx: i,
+              hasNext: true,
+              nextKf: kfs[i + 1]
+            };
+          }
+        }
+        return null;
       }
 
       function applyKeyframeIfSeeked(t) {
         for (const target of state.targets) {
-          if (!target.keyframes.length) continue;
-          // Find surrounding keyframes for smooth scrub preview
-          const kfs = target.keyframes;
-          if (t <= kfs[0].t) {
-            target.x = kfs[0].x;
-            target.y = kfs[0].y;
-            target.w = kfs[0].w;
-            target.h = kfs[0].h;
-          } else if (t >= kfs[kfs.length - 1].t) {
-            const last = kfs[kfs.length - 1];
-            target.x = last.x;
-            target.y = last.y;
-            target.w = last.w;
-            target.h = last.h;
-          } else {
-            for (let i = 0; i < kfs.length - 1; i++) {
-              if (t >= kfs[i].t && t <= kfs[i + 1].t) {
-                const ratio = (t - kfs[i].t) / Math.max(0.001, kfs[i + 1].t - kfs[i].t);
-                target.x = kfs[i].x + (kfs[i + 1].x - kfs[i].x) * ratio;
-                target.y = kfs[i].y + (kfs[i + 1].y - kfs[i].y) * ratio;
-                target.w = kfs[i].w + (kfs[i + 1].w - kfs[i].w) * ratio;
-                target.h = kfs[i].h + (kfs[i + 1].h - kfs[i].h) * ratio;
-                break;
-              }
-            }
+          const interp = getInterpolatedKeyframe(target, t);
+          if (!interp) continue;
+          target.x = interp.x;
+          target.y = interp.y;
+          target.w = interp.w;
+          target.h = interp.h;
+          if (interp.refKf && interp.refKf.features) {
+            target.origFeatures = cloneFeatures(interp.refKf.features);
+            target.features = cloneFeatures(interp.refKf.features);
           }
+          target.confidence = 1.0;
           target.vx = 0;
           target.vy = 0;
+          target.lastAppliedKfIndex = interp.idx;
         }
       }
 
       function trackTargetsOnCurrentFrame(t) {
+        if (state.targets.length === 0) return;
+
+        // Mode: fixed (do not move boxes)
+        if (state.trackingMode === 'fixed') {
+          shakeBadge.classList.add('hidden');
+          return;
+        }
+
+        // Mode: keyframe-only (100% deterministic interpolation between user keyframes)
+        if (state.trackingMode === 'keyframe') {
+          shakeBadge.classList.add('hidden');
+          for (const target of state.targets) {
+            if (!target.enabled) continue;
+            const interp = getInterpolatedKeyframe(target, t);
+            if (interp) {
+              target.x = interp.x;
+              target.y = interp.y;
+              target.w = interp.w;
+              target.h = interp.h;
+              target.confidence = 1.0;
+            }
+          }
+          state.lastTrackTime = t;
+          return;
+        }
+
+        // Mode: auto (anchored visual tracking + camera shake compensation + keyframe snapping)
         const currShakeGray = captureShakeGray(rawCanvas);
+        const prevT = state.lastTrackTime;
+        const dt = t - prevT;
+        const isConsecutive = prevT >= 0 && dt > 0.001 && dt < 0.45;
+
         let globalDx = 0;
         let globalDy = 0;
-
-        const dt = t - state.lastTrackTime;
-        const isConsecutive = state.lastTrackTime >= 0 && dt > 0.001 && dt < 0.45;
-
         if (isConsecutive && state.prevShakeGray) {
           const shift = estimateGlobalShake(state.prevShakeGray, currShakeGray);
           globalDx = shift.dx;
@@ -977,15 +1040,17 @@
           state.lastGlobalDy = globalDy;
 
           const shakePx = Math.round(Math.hypot(globalDx * state.width, globalDy * state.height));
-          if (state.trackingEnabled) {
-            shakeBadge.classList.remove('hidden');
-            shakeBadge.textContent = `手振れ補正: ${shakePx}px`;
-          }
+          shakeBadge.classList.remove('hidden');
+          shakeBadge.textContent = `手振れ補正: ${shakePx}px`;
         }
-        state.prevShakeGray = currShakeGray;
-        state.lastTrackTime = t;
 
-        if (!state.trackingEnabled || !isConsecutive || state.targets.length === 0) {
+        // Only advance prevShakeGray when time actually progressed
+        if (prevT < 0 || dt > 0.001 || dt < -0.001) {
+          state.prevShakeGray = currShakeGray;
+          state.lastTrackTime = t;
+        }
+
+        if (!isConsecutive) {
           return;
         }
 
@@ -993,20 +1058,65 @@
         const imgData = workCtx.getImageData(0, 0, WORK_W, WORK_H);
 
         for (const target of state.targets) {
-          if (!target.enabled || !target.features) continue;
+          if (!target.enabled) continue;
 
-          // Predict next box using global camera shake + target velocity
-          const predX = clamp(target.x + globalDx + target.vx * 0.45, 0, 1 - target.w);
-          const predY = clamp(target.y + globalDy + target.vy * 0.45, 0, 1 - target.h);
+          // 1. Check if playback just crossed a user-recorded keyframe -> snap & refresh anchor!
+          let snappedToKf = false;
+          for (let i = 0; i < target.keyframes.length; i++) {
+            const kf = target.keyframes[i];
+            if (kf.t > prevT - 0.001 && kf.t <= t + 0.02 && target.lastAppliedKfIndex !== i) {
+              target.x = kf.x;
+              target.y = kf.y;
+              target.w = kf.w;
+              target.h = kf.h;
+              if (kf.features) {
+                target.origFeatures = cloneFeatures(kf.features);
+                target.features = cloneFeatures(kf.features);
+              } else {
+                const feat = extractPatchFeatures(imgData, WORK_W, WORK_H, target);
+                target.origFeatures = cloneFeatures(feat);
+                target.features = cloneFeatures(feat);
+              }
+              target.vx = 0;
+              target.vy = 0;
+              target.confidence = 1.0;
+              target.lastAppliedKfIndex = i;
+              snappedToKf = true;
+              break;
+            }
+          }
+          if (snappedToKf) continue;
 
-          const searchRadiusX = Math.max(0.08, target.w * 0.48);
-          const searchRadiusY = Math.max(0.08, target.h * 0.48);
-          const stepCoarseX = 4 / WORK_W;
-          const stepCoarseY = 4 / WORK_H;
+          const anchorFeat = target.origFeatures || target.features;
+          const liveFeat = target.features || anchorFeat;
+          if (!anchorFeat) continue;
+
+          // 2. Predict next box (global shake + damped velocity + gentle pull toward upcoming keyframe if any)
+          let predX = clamp(target.x + globalDx + target.vx * 0.35, 0, 1 - target.w);
+          let predY = clamp(target.y + globalDy + target.vy * 0.35, 0, 1 - target.h);
+
+          const interp = getInterpolatedKeyframe(target, t);
+          if (interp && interp.hasNext && interp.nextKf) {
+            // Smoothly steer toward the user's upcoming keyframe as we approach it
+            const remT = Math.max(0.03, interp.nextKf.t - t);
+            const pull = clamp(dt / remT, 0, 0.45);
+            predX = clamp(predX * (1 - pull) + interp.x * pull, 0, 1 - target.w);
+            predY = clamp(predY * (1 - pull) + interp.y * pull, 0, 1 - target.h);
+            target.w = target.w * (1 - pull) + interp.w * pull;
+            target.h = target.h * (1 - pull) + interp.h * pull;
+          }
+
+          // Bounded per-frame search radius to prevent sudden jumps to distant background patches
+          const maxStep = clamp(dt * 0.55, 0.035, 0.085);
+          const searchRadiusX = Math.min(maxStep, Math.max(0.04, target.w * 0.38));
+          const searchRadiusY = Math.min(maxStep, Math.max(0.04, target.h * 0.38));
+          const stepCoarseX = 3 / WORK_W;
+          const stepCoarseY = 3 / WORK_H;
 
           let bestX = predX;
           let bestY = predY;
           let bestScore = -1;
+          let bestRawScore = 0;
 
           // Coarse search
           for (let dy = -searchRadiusY; dy <= searchRadiusY; dy += stepCoarseY) {
@@ -1018,10 +1128,12 @@
               const candFeat = extractPatchFeatures(imgData, WORK_W, WORK_H, {
                 x: cx, y: cy, w: target.w, h: target.h
               });
-              const distPenalty = Math.hypot(dx / searchRadiusX, dy / searchRadiusY) * 0.04;
-              const score = compareFeatures(target.features, candFeat) - distPenalty;
+              const rawSim = 0.72 * compareFeatures(anchorFeat, candFeat) + 0.28 * compareFeatures(liveFeat, candFeat);
+              const distPenalty = Math.hypot(dx / Math.max(0.001, searchRadiusX), dy / Math.max(0.001, searchRadiusY)) * 0.14;
+              const score = rawSim - distPenalty;
               if (score > bestScore) {
                 bestScore = score;
+                bestRawScore = rawSim;
                 bestX = cx;
                 bestY = cy;
               }
@@ -1031,8 +1143,8 @@
           // Fine search around coarse winner
           const fineBaseX = bestX;
           const fineBaseY = bestY;
-          const stepFineX = 1.5 / WORK_W;
-          const stepFineY = 1.5 / WORK_H;
+          const stepFineX = 1.2 / WORK_W;
+          const stepFineY = 1.2 / WORK_H;
           let bestFeat = null;
 
           for (let fy = -2; fy <= 2; fy++) {
@@ -1044,9 +1156,12 @@
               const candFeat = extractPatchFeatures(imgData, WORK_W, WORK_H, {
                 x: cx, y: cy, w: target.w, h: target.h
               });
-              const score = compareFeatures(target.features, candFeat);
+              const rawSim = 0.72 * compareFeatures(anchorFeat, candFeat) + 0.28 * compareFeatures(liveFeat, candFeat);
+              const distPenalty = Math.hypot((cx - predX) / Math.max(0.001, searchRadiusX), (cy - predY) / Math.max(0.001, searchRadiusY)) * 0.14;
+              const score = rawSim - distPenalty;
               if (score > bestScore) {
                 bestScore = score;
+                bestRawScore = rawSim;
                 bestX = cx;
                 bestY = cy;
                 bestFeat = candFeat;
@@ -1054,25 +1169,32 @@
             }
           }
 
-          // Smooth velocity and update position
-          const rawDx = bestX - target.x;
-          const rawDy = bestY - target.y;
-          target.vx = target.vx * 0.55 + (rawDx - globalDx) * 0.45;
-          target.vy = target.vy * 0.55 + (rawDy - globalDy) * 0.45;
+          target.confidence = clamp(bestRawScore, 0, 1);
 
-          target.x = bestX;
-          target.y = bestY;
-          target.confidence = clamp(bestScore, 0, 1);
+          // Confidence gate: if match is weak, hold predicted position (global shake only) instead of jumping away
+          if (bestRawScore >= 0.62) {
+            const rawDx = bestX - target.x;
+            const rawDy = bestY - target.y;
+            target.vx = target.vx * 0.35 + (rawDx - globalDx) * 0.35;
+            target.vy = target.vy * 0.35 + (rawDy - globalDy) * 0.35;
+            target.x = bestX;
+            target.y = bestY;
 
-          // Gentle template adaptation when confidence is high
-          if (bestFeat && bestScore > 0.72) {
-            const alpha = 0.05;
-            for (let i = 0; i < target.features.patch.length; i++) {
-              target.features.patch[i] = target.features.patch[i] * (1 - alpha) + bestFeat.patch[i] * alpha;
+            // Gentle adaptation of liveFeatures ONLY (never overwrite origFeatures)
+            if (bestFeat && bestRawScore > 0.78) {
+              const alpha = 0.04;
+              for (let i = 0; i < target.features.patch.length; i++) {
+                target.features.patch[i] = target.features.patch[i] * (1 - alpha) + bestFeat.patch[i] * alpha;
+              }
+              for (let i = 0; i < target.features.hist.length; i++) {
+                target.features.hist[i] = target.features.hist[i] * (1 - alpha) + bestFeat.hist[i] * alpha;
+              }
             }
-            for (let i = 0; i < target.features.hist.length; i++) {
-              target.features.hist[i] = target.features.hist[i] * (1 - alpha) + bestFeat.hist[i] * alpha;
-            }
+          } else {
+            target.x = predX;
+            target.y = predY;
+            target.vx *= 0.2;
+            target.vy *= 0.2;
           }
         }
       }
@@ -1431,7 +1553,9 @@
           const bh = t.h * h;
           const isSelected = t.id === state.selectedTargetId;
 
-          ctx.strokeStyle = t.enabled ? t.color : '#94a3b8';
+          const lowConf = t.enabled && state.trackingMode === 'auto' && (t.confidence || 0) < 0.65;
+          const activeColor = !t.enabled ? '#94a3b8' : lowConf ? '#f59e0b' : t.color;
+          ctx.strokeStyle = activeColor;
           ctx.lineWidth = isSelected ? 3 : 2;
           if (!t.enabled) ctx.setLineDash([6, 4]);
           else ctx.setLineDash([]);
@@ -1441,12 +1565,16 @@
 
           // Corner label
           const confPct = Math.round((t.confidence || 0) * 100);
-          const label = t.enabled ? `${t.name} (${confPct}%)` : `${t.name} (OFF)`;
+          const label = !t.enabled
+            ? `${t.name} (OFF)`
+            : lowConf
+            ? `${t.name} (要補正 ${confPct}%)`
+            : `${t.name} (${confPct}%)`;
           ctx.font = 'bold 12px Inter, sans-serif';
           const textW = ctx.measureText(label).width;
           const labelY = Math.max(22, y);
 
-          ctx.fillStyle = t.enabled ? t.color : '#64748b';
+          ctx.fillStyle = !t.enabled ? '#64748b' : lowConf ? '#d97706' : t.color;
           ctx.beginPath();
           ctx.roundRect(x, labelY - 22, textW + 14, 20, [6, 6, 0, 0]);
           ctx.fill();
@@ -1604,7 +1732,9 @@
           vy: 0,
           confidence: 1.0,
           enabled: true,
+          origFeatures: null,
           features: null,
+          lastAppliedKfIndex: -1,
           keyframes: []
         };
         state.nextTargetNum += 1;
@@ -1700,8 +1830,23 @@
       // ==========================================
       function getNormPointerPos(evt) {
         const rect = stageCanvas.getBoundingClientRect();
-        const nx = clamp((evt.clientX - rect.left) / Math.max(1, rect.width), 0, 1);
-        const ny = clamp((evt.clientY - rect.top) / Math.max(1, rect.height), 0, 1);
+        const elemRatio = rect.width / Math.max(1, rect.height);
+        const canvasRatio = stageCanvas.width / Math.max(1, stageCanvas.height);
+        let drawW = rect.width;
+        let drawH = rect.height;
+        let offsetX = 0;
+        let offsetY = 0;
+        if (Math.abs(elemRatio - canvasRatio) > 0.01) {
+          if (elemRatio > canvasRatio) {
+            drawW = rect.height * canvasRatio;
+            offsetX = (rect.width - drawW) / 2;
+          } else {
+            drawH = rect.width / canvasRatio;
+            offsetY = (rect.height - drawH) / 2;
+          }
+        }
+        const nx = clamp((evt.clientX - rect.left - offsetX) / Math.max(1, drawW), 0, 1);
+        const ny = clamp((evt.clientY - rect.top - offsetY) / Math.max(1, drawH), 0, 1);
         return { x: nx, y: ny };
       }
 
@@ -2042,7 +2187,10 @@
         exportProgressBar.style.width = '0%';
         setStatus('動画を書き出しています（タブを閉じずにお待ちください）', 'bg-blue-500');
 
-        renderCurrentFrame(false, false);
+        drawSourceToRawCanvas();
+        state.prevShakeGray = captureShakeGray(rawCanvas);
+        state.lastTrackTime = 0;
+        composeProcessedFrame(stageCtx, state.width, state.height, false);
         activeRecorder.start(250);
         startPlayback();
       }
@@ -2178,9 +2326,22 @@
         renderCurrentFrame(false, true);
       });
 
-      trackingToggle.addEventListener('change', (evt) => {
-        state.trackingEnabled = evt.target.checked;
-        if (!state.trackingEnabled) shakeBadge.classList.add('hidden');
+      function updateTrackingModeDesc() {
+        if (state.trackingMode === 'auto') {
+          trackingModeDesc.textContent = '自動で追従しつつ、ドラッグ補正したキーフレームを書き出し時も確実に反映します。';
+        } else if (state.trackingMode === 'keyframe') {
+          trackingModeDesc.textContent = '開始・途中・終了の数カ所で枠を合わせるだけで、その間を滑らかに補間します（別の場所へ飛びません）。';
+          shakeBadge.classList.add('hidden');
+        } else {
+          trackingModeDesc.textContent = '枠の位置を固定したままモザイク処理します（三脚撮影などカメラ固定の動画向け）。';
+          shakeBadge.classList.add('hidden');
+        }
+      }
+
+      trackingModeSelect.addEventListener('change', (evt) => {
+        state.trackingMode = evt.target.value;
+        updateTrackingModeDesc();
+        renderCurrentFrame(false, true);
       });
 
       featherToggle.addEventListener('change', (evt) => {
