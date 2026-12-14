@@ -27,7 +27,6 @@
       backdrop-filter: blur(6px);
       -webkit-backdrop-filter: blur(6px);
     }
-    /* Custom scrollbar for compact panels */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -73,7 +72,7 @@
     <div class="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 mb-4 shadow-sm">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
-          <label for="videoFileInput" class="cursor-pointer inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition">
+          <label id="videoFileLabel" for="videoFileInput" class="cursor-pointer inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition">
             <i data-lucide="upload" class="w-4 h-4"></i>
             <span>動画ファイルを選択</span>
           </label>
@@ -119,39 +118,50 @@
             </div>
           </div>
 
-          <!-- Canvas Stage -->
+          <!-- Canvas Stage (with Drag & Drop Overlay) -->
           <div id="canvasWrapper" class="relative w-full min-h-[240px] max-h-[65vh] bg-slate-950 flex items-center justify-center overflow-hidden">
             <canvas id="stageCanvas" width="854" height="480" class="block max-w-full max-h-[65vh] w-auto h-auto cursor-crosshair"></canvas>
             <!-- Hidden real video element -->
             <video id="sourceVideo" playsinline muted crossorigin="anonymous" class="hidden"></video>
+            <!-- Drag & Drop Overlay -->
+            <div id="dropOverlay" class="hidden absolute inset-0 z-20 bg-blue-600/80 backdrop-blur-sm flex flex-col items-center justify-center text-white pointer-events-none border-4 border-dashed border-white/80 m-2 rounded-xl">
+              <i data-lucide="file-video" class="w-10 h-10 mb-2"></i>
+              <p class="text-sm sm:text-base font-bold">ここに動画ファイルをドロップして読み込み</p>
+              <p class="text-xs text-blue-100 mt-1">MP4 / MOV / WebM 対応（端末内で処理）</p>
+            </div>
           </div>
 
           <!-- Playback & Timeline Controls -->
           <div class="bg-slate-900 text-white px-3 sm:px-4 py-3 border-t border-slate-800">
-            <!-- Timeline Scrubber -->
-            <div class="flex items-center gap-2.5 mb-2.5">
+            <!-- Timeline Scrubber + Keyframe Markers -->
+            <div class="flex items-center gap-2.5 mb-2">
               <span id="currentTimeLabel" class="text-xs font-mono text-slate-300 w-11 shrink-0">0:00</span>
-              <div class="relative flex-1 flex items-center">
+              <div class="relative flex-1 flex flex-col">
                 <input id="seekSlider" type="range" min="0" max="100" step="0.05" value="0" class="w-full h-2 rounded-lg cursor-pointer" aria-label="再生位置" />
+                <!-- Keyframe Markers Track -->
+                <div id="keyframeTrack" class="relative w-full h-4 mt-1 select-none" aria-label="キーフレーム位置"></div>
               </div>
               <span id="durationLabel" class="text-xs font-mono text-slate-400 w-11 text-right shrink-0">0:12</span>
             </div>
 
             <!-- Buttons Row -->
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5">
-                <button id="playPauseBtn" type="button" class="inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl transition min-w-[96px]">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button id="playPauseBtn" type="button" class="inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl transition min-w-[92px]">
                   <span id="playIconWrap" class="inline-flex items-center"><i data-lucide="play" class="w-4 h-4"></i></span>
                   <span id="playBtnText">再生</span>
                 </button>
-                <button id="stepBackBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2 rounded-xl transition" title="0.5秒戻る" aria-label="0.5秒戻る">
+                <button id="stepBackBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2 rounded-xl transition" title="0.5秒戻る（←キー）" aria-label="0.5秒戻る">
                   <i data-lucide="rewind" class="w-4 h-4"></i>
                 </button>
-                <button id="stepFwdBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2 rounded-xl transition" title="0.5秒進む" aria-label="0.5秒進む">
+                <button id="stepFwdBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2 rounded-xl transition" title="0.5秒進む（→キー）" aria-label="0.5秒進む">
                   <i data-lucide="fast-forward" class="w-4 h-4"></i>
                 </button>
                 <button id="resetStartBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2 rounded-xl transition" title="先頭に戻る" aria-label="先頭に戻る">
                   <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                </button>
+                <button id="speedToggleBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-mono font-semibold px-2.5 py-2 rounded-xl transition" title="再生速度切替（1.0x / 0.5xスロー）">
+                  1.0x
                 </button>
               </div>
 
@@ -162,6 +172,24 @@
                 <button data-view="original" type="button" class="view-mode-btn px-2.5 py-1 rounded-lg font-medium text-slate-300 hover:text-white transition">元映像</button>
               </div>
             </div>
+
+            <!-- Selected Target Keyframe Control Bar -->
+            <div id="keyframeBar" class="mt-2.5 pt-2.5 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2 min-w-0">
+                <span id="kfTargetDot" class="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0"></span>
+                <span id="kfStatusLabel" class="text-slate-300 truncate">選択中: うちの子 1（キーフレーム 1点）</span>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button id="kfToggleVisibleBtn" type="button" class="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-amber-300 px-2.5 py-1.5 rounded-lg font-medium transition">
+                  <i data-lucide="eye-off" class="w-3.5 h-3.5"></i>
+                  <span id="kfToggleVisibleLabel">ここから非表示（画面外）</span>
+                </button>
+                <button id="kfDeleteBtn" type="button" class="inline-flex items-center gap-1 bg-slate-800 hover:bg-rose-900/70 text-rose-300 px-2.5 py-1.5 rounded-lg font-medium transition disabled:opacity-40 disabled:cursor-not-allowed">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  <span>この時刻のキー削除</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -169,22 +197,26 @@
         <div class="bg-blue-50 border border-blue-200 text-blue-900 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm flex items-start gap-2.5">
           <i data-lucide="hand" class="w-4 h-4 text-blue-600 shrink-0 mt-0.5"></i>
           <p class="leading-relaxed">
-            <strong>操作ヒント：</strong>映像上で<strong>ドラッグして枠を描く</strong>と「うちの子（保護対象）」を追加できます。追従がズレた場面は、枠を直接ドラッグして位置を直すとその時点から再追従します。
+            <strong>操作ヒント：</strong>映像上で<strong>ドラッグして枠を描く</strong>と保護対象を追加できます（動画ファイルのドラッグ＆ドロップ読込にも対応）。タイムライン下の丸点（キーフレーム）を選ぶと補正地点へ移動できます。
           </p>
         </div>
 
         <!-- Export Card -->
         <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
+            <div class="min-w-0">
               <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                 <i data-lucide="download" class="w-4 h-4 text-blue-600"></i>
                 モザイク処理済み動画を書き出す
               </h2>
-              <p class="text-xs text-slate-500 mt-0.5">先頭から自動追従・モザイク処理を実行し、音声付き動画として端末に保存します（枠線は含まれません）。</p>
+              <p class="text-xs text-slate-500 mt-0.5">先頭から処理を実行し、音声付き動画として端末に保存します（枠線は含まれません）。</p>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <button id="exportBtn" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition">
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+              <select id="qualitySelect" aria-label="書き出し画質" class="text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="720">標準 720p（軽量・SNS向け）</option>
+                <option value="1080" selected>高画質 1080p</option>
+              </select>
+              <button id="exportBtn" type="button" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition">
                 <i data-lucide="film" class="w-4 h-4"></i>
                 <span>動画を書き出す</span>
               </button>
@@ -212,14 +244,20 @@
 
         <!-- Protected Targets Card -->
         <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-          <div class="flex items-center justify-between mb-2.5">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
             <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
               <i data-lucide="users" class="w-4 h-4 text-blue-600"></i>
               保護対象（モザイク除外）
             </h2>
-            <button id="clearTargetsBtn" type="button" class="text-xs text-slate-500 hover:text-rose-600 font-medium transition">
-              すべて解除
-            </button>
+            <div class="flex items-center gap-2">
+              <button id="undoBtn" type="button" disabled class="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-blue-600 disabled:opacity-35 disabled:cursor-not-allowed transition" title="直前の枠操作を元に戻す（Ctrl+Z）">
+                <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+                <span>戻す</span>
+              </button>
+              <button id="clearTargetsBtn" type="button" class="text-xs text-slate-500 hover:text-rose-600 font-medium transition">
+                すべて解除
+              </button>
+            </div>
           </div>
           <p class="text-xs text-slate-500 mb-3">きょうだいなど複数人の登録に対応しています。映像をドラッグして追加してください。</p>
 
@@ -326,13 +364,18 @@
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
-      <ol class="mt-3 space-y-3 text-sm text-slate-700 list-decimal list-inside">
-        <li><strong>動画を選ぶ</strong>：「動画ファイルを選択」からスマホやカメラの動画（MP4/MOV/WebM）を読み込みます。すべての処理はブラウザ内で行われ、動画が外部へ送信されることはありません。</li>
-        <li><strong>うちの子を囲む</strong>：映像上で自分の子供をドラッグして枠で囲みます。きょうだいがいる場合は複数人追加できます。</li>
-        <li><strong>再生して追従を確認</strong>：「再生」を押すと、手振れ補正と色・見た目マッチングで子供の動きに自動追従します。人混みで大きく隠れるなどしてズレた場合は、その場面で枠をドラッグして直せば即座に記憶を更新します。</li>
-        <li><strong>モザイク形式を選ぶ</strong>：「うちの子以外すべてモザイク」は後ろ姿や遠くの人も確実に隠せるためSNS共有に最適です。「AI顔検出」は周囲の顔だけを自動で検出してモザイクをかけます。</li>
-        <li><strong>動画を書き出す</strong>：「動画を書き出す」を押すと、先頭から処理済み動画を生成して端末にダウンロードします。</li>
+      <ol class="mt-3 space-y-2.5 text-sm text-slate-700 list-decimal list-inside">
+        <li><strong>動画を選ぶ</strong>：「動画ファイルを選択」または映像エリアへのドラッグ＆ドロップで動画（MP4/MOV/WebM）を読み込みます。処理は端末内で完結し、外部へ送信されません。</li>
+        <li><strong>うちの子を囲む</strong>：映像上で自分の子供をドラッグして囲みます。複数人登録でき、誤操作時は「戻す（Ctrl+Z）」で取り消せます。</li>
+        <li><strong>再生して確認・補正</strong>：「再生」や「0.5xスロー再生」で追従を確認します。ズレた場面は枠をドラッグして直すとキーフレーム（タイムライン下の丸点）が記録され、書き出し時も確実にそこを通ります。動きが激しい動画は「追従方式：キーフレーム補間のみ」が確実です。</li>
+        <li><strong>画面外（フレームアウト）の扱い</strong>：お子さんが一時的に画面外へ出た時刻で「ここから非表示（画面外）」を押すと、再登場するまで背景ごとモザイクをかけられます。</li>
+        <li><strong>書き出す</strong>：画質（標準720p / 高画質1080p）を選び、「動画を書き出す」を押すと保存されます。</li>
       </ol>
+      <div class="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1">
+        <p class="font-semibold text-slate-800">PCキーボードショートカット</p>
+        <p><code>Space</code>：再生／一時停止　／　<code>←</code> <code>→</code>：0.5秒移動（<code>Shift</code>併用で0.1秒）</p>
+        <p><code>Delete</code> / <code>Backspace</code>：選択中の枠を削除　／　<code>Ctrl+Z</code>（Macは<code>⌘+Z</code>）：元に戻す</p>
+      </div>
       <div class="mt-4 pt-3 border-t border-slate-100 flex justify-end">
         <button id="closeHelpBottomBtn" type="button" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2 rounded-xl transition">
           閉じる
@@ -348,11 +391,14 @@
       // ==========================================
       // DOM References
       // ==========================================
+      const canvasWrapper = document.getElementById('canvasWrapper');
+      const dropOverlay = document.getElementById('dropOverlay');
       const stageCanvas = document.getElementById('stageCanvas');
       const stageCtx = stageCanvas.getContext('2d', { willReadFrequently: true });
       const sourceVideo = document.getElementById('sourceVideo');
 
       const videoFileInput = document.getElementById('videoFileInput');
+      const videoFileLabel = document.getElementById('videoFileLabel');
       const loadDemoBtn = document.getElementById('loadDemoBtn');
       const playPauseBtn = document.getElementById('playPauseBtn');
       const playIconWrap = document.getElementById('playIconWrap');
@@ -360,9 +406,18 @@
       const stepBackBtn = document.getElementById('stepBackBtn');
       const stepFwdBtn = document.getElementById('stepFwdBtn');
       const resetStartBtn = document.getElementById('resetStartBtn');
+      const speedToggleBtn = document.getElementById('speedToggleBtn');
       const seekSlider = document.getElementById('seekSlider');
+      const keyframeTrack = document.getElementById('keyframeTrack');
       const currentTimeLabel = document.getElementById('currentTimeLabel');
       const durationLabel = document.getElementById('durationLabel');
+
+      const keyframeBar = document.getElementById('keyframeBar');
+      const kfTargetDot = document.getElementById('kfTargetDot');
+      const kfStatusLabel = document.getElementById('kfStatusLabel');
+      const kfToggleVisibleBtn = document.getElementById('kfToggleVisibleBtn');
+      const kfToggleVisibleLabel = document.getElementById('kfToggleVisibleLabel');
+      const kfDeleteBtn = document.getElementById('kfDeleteBtn');
 
       const sourceBadge = document.getElementById('sourceBadge');
       const shakeBadge = document.getElementById('shakeBadge');
@@ -374,6 +429,7 @@
       const statusText = document.getElementById('statusText');
 
       const targetListEl = document.getElementById('targetList');
+      const undoBtn = document.getElementById('undoBtn');
       const clearTargetsBtn = document.getElementById('clearTargetsBtn');
 
       const mosaicModeSelect = document.getElementById('mosaicModeSelect');
@@ -388,6 +444,7 @@
       const trackingModeDesc = document.getElementById('trackingModeDesc');
       const featherToggle = document.getElementById('featherToggle');
 
+      const qualitySelect = document.getElementById('qualitySelect');
       const exportBtn = document.getElementById('exportBtn');
       const cancelExportBtn = document.getElementById('cancelExportBtn');
       const exportProgressBox = document.getElementById('exportProgressBox');
@@ -422,7 +479,6 @@
       const WORK_W = 320;
       let WORK_H = 180;
 
-      // Global motion (camera shake) estimation buffer
       const SHAKE_W = 64;
       const SHAKE_H = 36;
       const shakeCanvas = document.createElement('canvas');
@@ -434,7 +490,7 @@
       // App State
       // ==========================================
       const TARGET_COLORS = ['#3b82f6', '#ec4899', '#10b981', '#f59e0b', '#8b5cf6'];
-      const DEMO_DURATION = 12.0; // seconds
+      const DEMO_DURATION = 12.0;
 
       const state = {
         mode: 'demo', // 'demo' | 'video'
@@ -443,25 +499,30 @@
         exportCancelled: false,
         currentTime: 0,
         duration: DEMO_DURATION,
+        playbackRate: 1.0,
         videoUrl: null,
+        sourceWidth: 854,
+        sourceHeight: 480,
         width: 854,
         height: 480,
+        exportMaxEdge: 1080,
 
         // Visual & Mosaic Settings
-        mosaicMode: 'all-except-child', // 'all-except-child' | 'ai-faces-only'
-        effectType: 'pixel', // 'pixel' | 'blur'
-        maskShape: 'ellipse', // 'ellipse' | 'rounded'
+        mosaicMode: 'all-except-child',
+        effectType: 'pixel',
+        maskShape: 'ellipse',
         strength: 18,
         marginScale: 1.15,
         trackingMode: 'auto', // 'auto' | 'keyframe' | 'fixed'
         featherEnabled: true,
         showOverlay: true,
-        viewMode: 'processed', // 'processed' | 'split' | 'original'
+        viewMode: 'processed',
 
-        // Targets (protected children)
+        // Targets & Undo History
         targets: [],
         nextTargetNum: 1,
         selectedTargetId: null,
+        undoStack: [],
 
         // Tracker internals
         prevShakeGray: null,
@@ -478,13 +539,13 @@
         lastAiDetectMs: 0,
 
         // Pointer interaction
-        dragMode: null, // 'create' | 'move' | 'resize'
+        dragMode: null,
         dragTargetId: null,
         dragStart: null,
         dragBoxStart: null,
         draftBox: null,
 
-        // Audio node reuse for real video export
+        // Audio node reuse
         audioCtx: null,
         audioSourceNode: null,
         audioDestNode: null,
@@ -494,7 +555,7 @@
       };
 
       // ==========================================
-      // Utility Functions
+      // Utility Functions & Undo Stack
       // ==========================================
       function showToast(message, type = 'info') {
         const toast = document.createElement('div');
@@ -531,6 +592,80 @@
         return Math.max(min, Math.min(max, val));
       }
 
+      function cloneFeatures(feat) {
+        if (!feat) return null;
+        return {
+          patch: new Float32Array(feat.patch),
+          hist: new Float32Array(feat.hist)
+        };
+      }
+
+      function cloneTarget(t) {
+        return {
+          id: t.id,
+          name: t.name,
+          color: t.color,
+          x: t.x,
+          y: t.y,
+          w: t.w,
+          h: t.h,
+          vx: 0,
+          vy: 0,
+          confidence: t.confidence,
+          enabled: t.enabled,
+          frameVisible: t.frameVisible !== false,
+          origFeatures: cloneFeatures(t.origFeatures),
+          features: cloneFeatures(t.features),
+          lastAppliedKfIndex: -1,
+          keyframes: t.keyframes.map(k => ({
+            t: k.t,
+            x: k.x,
+            y: k.y,
+            w: k.w,
+            h: k.h,
+            visible: k.visible !== false,
+            features: cloneFeatures(k.features)
+          }))
+        };
+      }
+
+      function pushUndoSnapshot() {
+        state.undoStack.push({
+          targets: state.targets.map(cloneTarget),
+          selectedTargetId: state.selectedTargetId,
+          nextTargetNum: state.nextTargetNum
+        });
+        if (state.undoStack.length > 25) state.undoStack.shift();
+        updateUndoButton();
+      }
+
+      function updateUndoButton() {
+        undoBtn.disabled = state.isExporting || state.undoStack.length === 0;
+      }
+
+      function performUndo() {
+        if (state.isExporting || state.undoStack.length === 0) return;
+        const snap = state.undoStack.pop();
+        state.targets = snap.targets;
+        state.selectedTargetId = snap.selectedTargetId;
+        state.nextTargetNum = snap.nextTargetNum;
+        applyKeyframeIfSeeked(state.currentTime);
+        updateUndoButton();
+        renderTargetList();
+        renderKeyframeUI();
+        renderCurrentFrame(false, true);
+        showToast('直前の操作を元に戻しました', 'info');
+      }
+
+      function computeScaledDimensions(srcW, srcH, maxEdge) {
+        const longest = Math.max(srcW, srcH);
+        const scale = longest > maxEdge ? maxEdge / longest : 1;
+        return {
+          w: Math.max(16, Math.round(srcW * scale)),
+          h: Math.max(16, Math.round(srcH * scale))
+        };
+      }
+
       function resizeProcessingBuffers(w, h) {
         state.width = w;
         state.height = h;
@@ -549,11 +684,31 @@
         state.prevShakeGray = null;
       }
 
+      function setExportControlsDisabled(disabled) {
+        const controls = [
+          videoFileInput, loadDemoBtn, playPauseBtn, stepBackBtn, stepFwdBtn,
+          resetStartBtn, speedToggleBtn, seekSlider, clearTargetsBtn,
+          mosaicModeSelect, effectTypeSelect, maskShapeSelect, strengthSlider,
+          marginSlider, trackingModeSelect, featherToggle, qualitySelect,
+          kfToggleVisibleBtn, kfDeleteBtn, toggleOverlayBtn
+        ];
+        controls.forEach(el => {
+          if (el) el.disabled = disabled;
+        });
+        viewModeBtns.forEach(btn => {
+          btn.disabled = disabled;
+          btn.classList.toggle('opacity-50', disabled);
+          btn.classList.toggle('cursor-not-allowed', disabled);
+        });
+        videoFileLabel.classList.toggle('opacity-50', disabled);
+        videoFileLabel.classList.toggle('pointer-events-none', disabled);
+        updateUndoButton();
+      }
+
       // ==========================================
       // Synthetic Demo Scene (Park + Moving Kids + Camera Shake)
       // ==========================================
       function getDemoChildPosition(t) {
-        // Main child (red shirt, yellow hat) running in a figure-8 arc in park
         const cx = 0.22 + 0.52 * (0.5 + 0.5 * Math.sin(t * 0.65 - 0.15));
         const cy = 0.56 + 0.08 * Math.sin(t * 1.4);
         const scale = 0.92 + 0.14 * Math.sin(t * 0.5);
@@ -561,7 +716,6 @@
       }
 
       function getDemoCameraShake(t) {
-        // Realistic handheld smartphone shake
         const sx = Math.sin(t * 3.7) * 14 + Math.cos(t * 7.3) * 5;
         const sy = Math.cos(t * 2.9) * 10 + Math.sin(t * 6.1) * 4;
         return { sx, sy };
@@ -572,13 +726,11 @@
         ctx.translate(x, y);
         ctx.scale(scale, scale);
 
-        // Shadow
         ctx.fillStyle = 'rgba(0,0,0,0.16)';
         ctx.beginPath();
         ctx.ellipse(0, 68, 26, 8, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Legs (animated walk)
         const swing = Math.sin(cfg.phase) * 10;
         ctx.strokeStyle = cfg.pantsColor;
         ctx.lineWidth = 10;
@@ -590,13 +742,11 @@
         ctx.lineTo(10 - swing, 64);
         ctx.stroke();
 
-        // Torso
         ctx.fillStyle = cfg.shirtColor;
         ctx.beginPath();
         ctx.roundRect(-20, -8, 40, 44, 12);
         ctx.fill();
 
-        // Arms
         ctx.strokeStyle = cfg.shirtColor;
         ctx.lineWidth = 9;
         ctx.beginPath();
@@ -606,13 +756,11 @@
         ctx.lineTo(28 + swing * 0.6, 24);
         ctx.stroke();
 
-        // Head
         ctx.fillStyle = '#fde2c8';
         ctx.beginPath();
         ctx.arc(0, -28, 20, 0, Math.PI * 2);
         ctx.fill();
 
-        // Hair or Hat
         if (cfg.hatColor) {
           ctx.fillStyle = cfg.hatColor;
           ctx.beginPath();
@@ -626,7 +774,6 @@
           ctx.fill();
         }
 
-        // Face features (eyes, cheeks, smile)
         ctx.fillStyle = '#1e293b';
         ctx.beginPath();
         ctx.arc(-6, -27, 2.3, 0, Math.PI * 2);
@@ -645,7 +792,6 @@
         ctx.arc(0, -22, 5, 0.15 * Math.PI, 0.85 * Math.PI);
         ctx.stroke();
 
-        // Label badge on shirt for demo clarity
         if (cfg.tag) {
           ctx.fillStyle = 'rgba(255,255,255,0.92)';
           ctx.beginPath();
@@ -667,17 +813,14 @@
         ctx.fillStyle = '#bae6fd';
         ctx.fillRect(0, 0, w, h);
 
-        // Apply camera shake offset
         ctx.translate(sx, sy);
 
-        // Sky gradient
         const sky = ctx.createLinearGradient(0, -40, 0, h * 0.58);
         sky.addColorStop(0, '#7dd3fc');
         sky.addColorStop(1, '#e0f2fe');
         ctx.fillStyle = sky;
         ctx.fillRect(-40, -40, w + 80, h * 0.62);
 
-        // Clouds
         ctx.fillStyle = 'rgba(255,255,255,0.85)';
         const cloudShift = (t * 8) % (w + 160);
         for (let i = 0; i < 3; i++) {
@@ -690,7 +833,6 @@
           ctx.fill();
         }
 
-        // Park Grass & Path
         ctx.fillStyle = '#86efac';
         ctx.fillRect(-40, h * 0.48, w + 80, h * 0.6);
 
@@ -703,7 +845,6 @@
         ctx.closePath();
         ctx.fill();
 
-        // Park trees in background
         const treeXs = [90, 260, 560, 740];
         for (const tx of treeXs) {
           ctx.fillStyle = '#92400e';
@@ -718,7 +859,6 @@
           ctx.fill();
         }
 
-        // Other people in park (to be mosaicked)
         const other1X = w * (0.16 + 0.08 * Math.sin(t * 0.55));
         const other1Y = h * 0.54;
         drawCartoonPerson(ctx, other1X, other1Y, 0.95, {
@@ -749,7 +889,6 @@
           tag: '他の子C'
         });
 
-        // User's child (bright red shirt + yellow cap)
         const child = getDemoChildPosition(t);
         drawCartoonPerson(ctx, child.cx * w, child.cy * h, child.scale, {
           shirtColor: '#ef4444',
@@ -763,7 +902,7 @@
       }
 
       // ==========================================
-      // Visual Tracking Engine (Global Shake + NCC Template + HSV Color Histogram)
+      // Visual Tracking Engine (Global Shake + Anchored NCC/HSV + Keyframes)
       // ==========================================
       function captureShakeGray(srcCanvas) {
         shakeCtx.drawImage(srcCanvas, 0, 0, SHAKE_W, SHAKE_H);
@@ -783,7 +922,6 @@
         let bestDy = 0;
         let bestSad = Infinity;
 
-        // Coarse search (step 2)
         for (let dy = -maxShift; dy <= maxShift; dy += 2) {
           for (let dx = -maxShift; dx <= maxShift; dx += 2) {
             let sad = 0;
@@ -802,7 +940,6 @@
           }
         }
 
-        // Fine refinement (+/- 1)
         const cDx = bestDx;
         const cDy = bestDy;
         for (let dy = cDy - 1; dy <= cDy + 1; dy++) {
@@ -824,10 +961,7 @@
           }
         }
 
-        return {
-          dx: bestDx / SHAKE_W,
-          dy: bestDy / SHAKE_H
-        };
+        return { dx: bestDx / SHAKE_W, dy: bestDy / SHAKE_H };
       }
 
       function extractPatchFeatures(imgData, imgW, imgH, normBox) {
@@ -838,7 +972,7 @@
 
         const PATCH = 16;
         const patch = new Float32Array(PATCH * PATCH);
-        const hist = new Float32Array(24); // 16 hue bins + 8 luminance bins
+        const hist = new Float32Array(24);
         const data = imgData.data;
 
         let mean = 0;
@@ -856,7 +990,6 @@
             patch[py * PATCH + px] = lum;
             mean += lum;
 
-            // Color histogram contribution
             const maxC = Math.max(r, g, b);
             const minC = Math.min(r, g, b);
             const delta = maxC - minC;
@@ -884,9 +1017,7 @@
           normSq += patch[i] * patch[i];
         }
         const invNorm = normSq > 1e-4 ? 1 / Math.sqrt(normSq) : 0;
-        for (let i = 0; i < patch.length; i++) {
-          patch[i] *= invNorm;
-        }
+        for (let i = 0; i < patch.length; i++) patch[i] *= invNorm;
         if (histSum > 0) {
           for (let i = 0; i < hist.length; i++) hist[i] /= histSum;
         }
@@ -895,28 +1026,12 @@
       }
 
       function compareFeatures(f1, f2) {
-        // NCC dot product (-1..1 -> mapped to 0..1)
         let dot = 0;
-        for (let i = 0; i < f1.patch.length; i++) {
-          dot += f1.patch[i] * f2.patch[i];
-        }
+        for (let i = 0; i < f1.patch.length; i++) dot += f1.patch[i] * f2.patch[i];
         const nccScore = (dot + 1) * 0.5;
-
-        // Bhattacharyya coefficient for color histogram (0..1)
         let bhat = 0;
-        for (let i = 0; i < f1.hist.length; i++) {
-          bhat += Math.sqrt(f1.hist[i] * f2.hist[i]);
-        }
-
+        for (let i = 0; i < f1.hist.length; i++) bhat += Math.sqrt(f1.hist[i] * f2.hist[i]);
         return 0.52 * nccScore + 0.48 * bhat;
-      }
-
-      function cloneFeatures(feat) {
-        if (!feat) return null;
-        return {
-          patch: new Float32Array(feat.patch),
-          hist: new Float32Array(feat.hist)
-        };
       }
 
       function updateTargetTemplate(target) {
@@ -930,15 +1045,17 @@
         target.vy = 0;
       }
 
-      function recordKeyframe(target, t) {
+      function recordKeyframe(target, t, visibleOverride = null) {
         const roundedT = Math.round(t * 20) / 20;
         const existingIdx = target.keyframes.findIndex(k => Math.abs(k.t - roundedT) < 0.12);
+        const isVisible = visibleOverride !== null ? visibleOverride : (target.frameVisible !== false);
         const kf = {
           t: roundedT,
           x: target.x,
           y: target.y,
           w: target.w,
           h: target.h,
+          visible: isVisible,
           features: cloneFeatures(target.origFeatures || target.features)
         };
         if (existingIdx >= 0) {
@@ -947,6 +1064,7 @@
           target.keyframes.push(kf);
           target.keyframes.sort((a, b) => a.t - b.t);
         }
+        target.frameVisible = isVisible;
         target.lastAppliedKfIndex = -1;
       }
 
@@ -954,11 +1072,19 @@
         const kfs = target.keyframes;
         if (!kfs || !kfs.length) return null;
         if (t <= kfs[0].t) {
-          return { x: kfs[0].x, y: kfs[0].y, w: kfs[0].w, h: kfs[0].h, refKf: kfs[0], idx: 0, hasNext: kfs.length > 1, nextKf: kfs[1] || null };
+          return {
+            x: kfs[0].x, y: kfs[0].y, w: kfs[0].w, h: kfs[0].h,
+            visible: kfs[0].visible !== false,
+            refKf: kfs[0], idx: 0, hasNext: kfs.length > 1, nextKf: kfs[1] || null
+          };
         }
         if (t >= kfs[kfs.length - 1].t) {
           const last = kfs[kfs.length - 1];
-          return { x: last.x, y: last.y, w: last.w, h: last.h, refKf: last, idx: kfs.length - 1, hasNext: false, nextKf: null };
+          return {
+            x: last.x, y: last.y, w: last.w, h: last.h,
+            visible: last.visible !== false,
+            refKf: last, idx: kfs.length - 1, hasNext: false, nextKf: null
+          };
         }
         for (let i = 0; i < kfs.length - 1; i++) {
           if (t >= kfs[i].t && t <= kfs[i + 1].t) {
@@ -968,6 +1094,7 @@
               y: kfs[i].y + (kfs[i + 1].y - kfs[i].y) * ratio,
               w: kfs[i].w + (kfs[i + 1].w - kfs[i].w) * ratio,
               h: kfs[i].h + (kfs[i + 1].h - kfs[i].h) * ratio,
+              visible: kfs[i].visible !== false,
               refKf: kfs[i],
               idx: i,
               hasNext: true,
@@ -986,6 +1113,7 @@
           target.y = interp.y;
           target.w = interp.w;
           target.h = interp.h;
+          target.frameVisible = interp.visible;
           if (interp.refKf && interp.refKf.features) {
             target.origFeatures = cloneFeatures(interp.refKf.features);
             target.features = cloneFeatures(interp.refKf.features);
@@ -1000,13 +1128,17 @@
       function trackTargetsOnCurrentFrame(t) {
         if (state.targets.length === 0) return;
 
-        // Mode: fixed (do not move boxes)
+        // Mode: fixed
         if (state.trackingMode === 'fixed') {
           shakeBadge.classList.add('hidden');
+          for (const target of state.targets) {
+            const interp = getInterpolatedKeyframe(target, t);
+            if (interp) target.frameVisible = interp.visible;
+          }
           return;
         }
 
-        // Mode: keyframe-only (100% deterministic interpolation between user keyframes)
+        // Mode: keyframe-only
         if (state.trackingMode === 'keyframe') {
           shakeBadge.classList.add('hidden');
           for (const target of state.targets) {
@@ -1017,6 +1149,7 @@
               target.y = interp.y;
               target.w = interp.w;
               target.h = interp.h;
+              target.frameVisible = interp.visible;
               target.confidence = 1.0;
             }
           }
@@ -1024,7 +1157,7 @@
           return;
         }
 
-        // Mode: auto (anchored visual tracking + camera shake compensation + keyframe snapping)
+        // Mode: auto
         const currShakeGray = captureShakeGray(rawCanvas);
         const prevT = state.lastTrackTime;
         const dt = t - prevT;
@@ -1044,15 +1177,12 @@
           shakeBadge.textContent = `手振れ補正: ${shakePx}px`;
         }
 
-        // Only advance prevShakeGray when time actually progressed
         if (prevT < 0 || dt > 0.001 || dt < -0.001) {
           state.prevShakeGray = currShakeGray;
           state.lastTrackTime = t;
         }
 
-        if (!isConsecutive) {
-          return;
-        }
+        if (!isConsecutive) return;
 
         workCtx.drawImage(rawCanvas, 0, 0, WORK_W, WORK_H);
         const imgData = workCtx.getImageData(0, 0, WORK_W, WORK_H);
@@ -1060,7 +1190,7 @@
         for (const target of state.targets) {
           if (!target.enabled) continue;
 
-          // 1. Check if playback just crossed a user-recorded keyframe -> snap & refresh anchor!
+          // 1. Snap & refresh anchor when crossing a user keyframe
           let snappedToKf = false;
           for (let i = 0; i < target.keyframes.length; i++) {
             const kf = target.keyframes[i];
@@ -1069,10 +1199,11 @@
               target.y = kf.y;
               target.w = kf.w;
               target.h = kf.h;
+              target.frameVisible = kf.visible !== false;
               if (kf.features) {
                 target.origFeatures = cloneFeatures(kf.features);
                 target.features = cloneFeatures(kf.features);
-              } else {
+              } else if (target.frameVisible) {
                 const feat = extractPatchFeatures(imgData, WORK_W, WORK_H, target);
                 target.origFeatures = cloneFeatures(feat);
                 target.features = cloneFeatures(feat);
@@ -1087,17 +1218,19 @@
           }
           if (snappedToKf) continue;
 
+          // Skip visual search while target is marked frame-out (hidden)
+          if (target.frameVisible === false) continue;
+
           const anchorFeat = target.origFeatures || target.features;
           const liveFeat = target.features || anchorFeat;
           if (!anchorFeat) continue;
 
-          // 2. Predict next box (global shake + damped velocity + gentle pull toward upcoming keyframe if any)
+          // 2. Predict next box
           let predX = clamp(target.x + globalDx + target.vx * 0.35, 0, 1 - target.w);
           let predY = clamp(target.y + globalDy + target.vy * 0.35, 0, 1 - target.h);
 
           const interp = getInterpolatedKeyframe(target, t);
-          if (interp && interp.hasNext && interp.nextKf) {
-            // Smoothly steer toward the user's upcoming keyframe as we approach it
+          if (interp && interp.hasNext && interp.nextKf && interp.nextKf.visible !== false) {
             const remT = Math.max(0.03, interp.nextKf.t - t);
             const pull = clamp(dt / remT, 0, 0.45);
             predX = clamp(predX * (1 - pull) + interp.x * pull, 0, 1 - target.w);
@@ -1106,7 +1239,6 @@
             target.h = target.h * (1 - pull) + interp.h * pull;
           }
 
-          // Bounded per-frame search radius to prevent sudden jumps to distant background patches
           const maxStep = clamp(dt * 0.55, 0.035, 0.085);
           const searchRadiusX = Math.min(maxStep, Math.max(0.04, target.w * 0.38));
           const searchRadiusY = Math.min(maxStep, Math.max(0.04, target.h * 0.38));
@@ -1118,7 +1250,6 @@
           let bestScore = -1;
           let bestRawScore = 0;
 
-          // Coarse search
           for (let dy = -searchRadiusY; dy <= searchRadiusY; dy += stepCoarseY) {
             const cy = predY + dy;
             if (cy < 0 || cy > 1 - target.h) continue;
@@ -1140,7 +1271,6 @@
             }
           }
 
-          // Fine search around coarse winner
           const fineBaseX = bestX;
           const fineBaseY = bestY;
           const stepFineX = 1.2 / WORK_W;
@@ -1171,7 +1301,6 @@
 
           target.confidence = clamp(bestRawScore, 0, 1);
 
-          // Confidence gate: if match is weak, hold predicted position (global shake only) instead of jumping away
           if (bestRawScore >= 0.62) {
             const rawDx = bestX - target.x;
             const rawDy = bestY - target.y;
@@ -1180,7 +1309,6 @@
             target.x = bestX;
             target.y = bestY;
 
-            // Gentle adaptation of liveFeatures ONLY (never overwrite origFeatures)
             if (bestFeat && bestRawScore > 0.78) {
               const alpha = 0.04;
               for (let i = 0; i < target.features.patch.length; i++) {
@@ -1234,7 +1362,6 @@
           renderCurrentFrame(false);
           return true;
         } catch (err) {
-          // Retry with CPU delegate if GPU failed
           try {
             const visionMod = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
             const { FilesetResolver, FaceDetector } = visionMod;
@@ -1274,7 +1401,6 @@
       function detectFacesIfNeeded(force = false) {
         if (state.mosaicMode !== 'ai-faces-only') return;
 
-        // For the synthetic demo video, also provide exact demo face boxes so AI mode can be tested seamlessly
         if (state.mode === 'demo' && !state.aiReady) {
           state.detectedFaces = getDemoSyntheticFaceBoxes(state.currentTime);
           return;
@@ -1301,7 +1427,6 @@
               h: b.height / state.height
             };
           });
-          // In demo mode with cartoon characters, supplement if real-face model finds 0
           if (state.mode === 'demo' && boxes.length === 0) {
             boxes = getDemoSyntheticFaceBoxes(state.currentTime);
           }
@@ -1335,17 +1460,15 @@
         const cx = box.x + box.w / 2;
         const cy = box.y + box.h / 2;
         for (const t of state.targets) {
-          if (!t.enabled) continue;
+          if (!t.enabled || t.frameVisible === false) continue;
           const padW = (t.w * (state.marginScale - 1)) / 2;
           const padH = (t.h * (state.marginScale - 1)) / 2;
           const tx1 = t.x - padW;
           const ty1 = t.y - padH;
           const tx2 = t.x + t.w + padW;
           const ty2 = t.y + t.h + padH;
-          if (cx >= tx1 && cx <= tx2 && cy >= ty1 && cy <= ty2) {
-            return true;
-          }
-          // Check area overlap > 25%
+          if (cx >= tx1 && cx <= tx2 && cy >= ty1 && cy <= ty2) return true;
+
           const ix1 = Math.max(box.x, tx1);
           const iy1 = Math.max(box.y, ty1);
           const ix2 = Math.min(box.x + box.w, tx2);
@@ -1371,10 +1494,12 @@
           const blurPx = Math.max(4, Math.round(state.strength * 0.85));
           mosaicCtx.save();
           mosaicCtx.filter = `blur(${blurPx}px)`;
-          mosaicCtx.drawImage(rawCanvas, 0, 0, w, h);
+          const filterSupported = mosaicCtx.filter !== 'none';
+          if (filterSupported) {
+            mosaicCtx.drawImage(rawCanvas, 0, 0, w, h);
+          }
           mosaicCtx.restore();
-          // Fallback if browser ignores ctx.filter
-          if (mosaicCtx.filter === 'none') {
+          if (!filterSupported) {
             drawPixelated(mosaicCtx, rawCanvas, w, h, state.strength);
           }
         } else {
@@ -1409,27 +1534,22 @@
       }
 
       function composeProcessedFrame(outCtx, w, h, drawOverlays) {
-        // 1. Original-only view
         if (state.viewMode === 'original' && drawOverlays) {
           outCtx.drawImage(rawCanvas, 0, 0, w, h);
           if (state.showOverlay) drawTargetOverlays(outCtx, w, h);
           return;
         }
 
-        // 2. Build processed canvas
         buildMosaicFrame();
 
         if (state.mosaicMode === 'all-except-child') {
-          // Base = full mosaic
           outCtx.drawImage(mosaicCanvas, 0, 0, w, h);
 
-          // Cut out sharp regions for each enabled protected child
-          const enabledTargets = state.targets.filter(t => t.enabled);
-          if (enabledTargets.length > 0) {
+          const activeTargets = state.targets.filter(t => t.enabled && t.frameVisible !== false);
+          if (activeTargets.length > 0) {
             if (state.featherEnabled) {
-              // Smooth feathered mask via offscreen layer
               maskLayerCtx.globalCompositeOperation = 'source-over';
-              for (const t of enabledTargets) {
+              for (const t of activeTargets) {
                 const cx = (t.x + t.w / 2) * w;
                 const cy = (t.y + t.h / 2) * h;
                 const rx = Math.max(8, (t.w * w * state.marginScale) / 2);
@@ -1464,7 +1584,7 @@
                 outCtx.drawImage(maskLayerCanvas, 0, 0, w, h);
               }
             } else {
-              for (const t of enabledTargets) {
+              for (const t of activeTargets) {
                 const cw = t.w * w * state.marginScale;
                 const ch = t.h * h * state.marginScale;
                 const cx = (t.x + t.w / 2) * w - cw / 2;
@@ -1478,7 +1598,6 @@
             }
           }
         } else {
-          // AI Face Detection Mode: Base = sharp original, mosaic ONLY non-protected detected faces
           outCtx.drawImage(rawCanvas, 0, 0, w, h);
           for (const face of state.detectedFaces) {
             if (isBoxProtected(face)) continue;
@@ -1495,7 +1614,6 @@
           }
         }
 
-        // 3. Split comparison mode (preview only)
         if (state.viewMode === 'split' && drawOverlays) {
           const splitX = Math.round(w / 2);
           outCtx.save();
@@ -1505,7 +1623,6 @@
           outCtx.drawImage(rawCanvas, 0, 0, w, h);
           outCtx.restore();
 
-          // Divider line & labels
           outCtx.save();
           outCtx.strokeStyle = '#ffffff';
           outCtx.lineWidth = 2;
@@ -1524,7 +1641,6 @@
           outCtx.restore();
         }
 
-        // 4. Interactive tracking overlays (preview only, never exported)
         if (drawOverlays && state.showOverlay) {
           drawTargetOverlays(outCtx, w, h);
         }
@@ -1533,7 +1649,6 @@
       function drawTargetOverlays(ctx, w, h) {
         ctx.save();
 
-        // Draw AI detected non-protected faces subtly in AI mode
         if (state.mosaicMode === 'ai-faces-only') {
           for (const face of state.detectedFaces) {
             if (isBoxProtected(face)) continue;
@@ -1545,28 +1660,29 @@
           ctx.setLineDash([]);
         }
 
-        // Draw protected child targets
         for (const t of state.targets) {
           const x = t.x * w;
           const y = t.y * h;
           const bw = t.w * w;
           const bh = t.h * h;
           const isSelected = t.id === state.selectedTargetId;
+          const isHidden = t.frameVisible === false;
+          const lowConf = t.enabled && !isHidden && state.trackingMode === 'auto' && (t.confidence || 0) < 0.65;
+          const activeColor = (!t.enabled || isHidden) ? '#94a3b8' : lowConf ? '#f59e0b' : t.color;
 
-          const lowConf = t.enabled && state.trackingMode === 'auto' && (t.confidence || 0) < 0.65;
-          const activeColor = !t.enabled ? '#94a3b8' : lowConf ? '#f59e0b' : t.color;
           ctx.strokeStyle = activeColor;
           ctx.lineWidth = isSelected ? 3 : 2;
-          if (!t.enabled) ctx.setLineDash([6, 4]);
+          if (!t.enabled || isHidden) ctx.setLineDash([6, 4]);
           else ctx.setLineDash([]);
 
           ctx.strokeRect(x, y, bw, bh);
           ctx.setLineDash([]);
 
-          // Corner label
           const confPct = Math.round((t.confidence || 0) * 100);
           const label = !t.enabled
             ? `${t.name} (OFF)`
+            : isHidden
+            ? `${t.name} (画面外・非表示)`
             : lowConf
             ? `${t.name} (要補正 ${confPct}%)`
             : `${t.name} (${confPct}%)`;
@@ -1574,7 +1690,7 @@
           const textW = ctx.measureText(label).width;
           const labelY = Math.max(22, y);
 
-          ctx.fillStyle = !t.enabled ? '#64748b' : lowConf ? '#d97706' : t.color;
+          ctx.fillStyle = (!t.enabled || isHidden) ? '#64748b' : lowConf ? '#d97706' : t.color;
           ctx.beginPath();
           ctx.roundRect(x, labelY - 22, textW + 14, 20, [6, 6, 0, 0]);
           ctx.fill();
@@ -1582,9 +1698,8 @@
           ctx.fillStyle = '#ffffff';
           ctx.fillText(label, x + 7, labelY - 8);
 
-          // Resize handle (bottom-right)
           ctx.fillStyle = '#ffffff';
-          ctx.strokeStyle = t.enabled ? t.color : '#64748b';
+          ctx.strokeStyle = activeColor;
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(x + bw, y + bh, 7, 0, Math.PI * 2);
@@ -1592,7 +1707,6 @@
           ctx.stroke();
         }
 
-        // Draw in-progress drag box
         if (state.draftBox) {
           const d = state.draftBox;
           ctx.strokeStyle = '#38bdf8';
@@ -1626,16 +1740,19 @@
         detectFacesIfNeeded(runTracker);
         composeProcessedFrame(stageCtx, state.width, state.height, drawOverlays);
 
-        // Sync UI timeline
         currentTimeLabel.textContent = formatTime(state.currentTime);
         seekSlider.value = String(state.currentTime);
+        if (!state.isExporting) {
+          updateKeyframeBarState();
+        }
       }
 
       function animationLoop(now) {
         if (!state.isPlaying) return;
 
         if (state.mode === 'demo') {
-          const dt = state.lastPerfTime ? Math.min(0.08, (now - state.lastPerfTime) / 1000) : 0.016;
+          const speed = state.isExporting ? 1.0 : state.playbackRate;
+          const dt = state.lastPerfTime ? Math.min(0.08, ((now - state.lastPerfTime) / 1000) * speed) : 0.016;
           state.lastPerfTime = now;
           state.currentTime += dt;
 
@@ -1646,7 +1763,6 @@
               finishExport();
               return;
             }
-            // Loop demo playback smoothly
             state.currentTime = 0;
             state.lastTrackTime = -1;
             state.prevShakeGray = null;
@@ -1682,6 +1798,7 @@
         updatePlayButtonUI();
 
         if (state.mode === 'video') {
+          sourceVideo.playbackRate = state.isExporting ? 1.0 : state.playbackRate;
           if (sourceVideo.ended || sourceVideo.currentTime >= state.duration - 0.05) {
             sourceVideo.currentTime = 0;
             state.lastTrackTime = -1;
@@ -1706,19 +1823,125 @@
           sourceVideo.pause();
         }
         updatePlayButtonUI();
-        renderCurrentFrame(false, true);
+        if (!state.isExporting) {
+          renderCurrentFrame(false, true);
+        }
       }
 
       function updatePlayButtonUI() {
         playBtnText.textContent = state.isPlaying ? '一時停止' : '再生';
-        playIconWrap.innerHTML = state.isPlaying ? '<i data-lucide="pause" class="w-4 h-4"></i>' : '<i data-lucide="play" class="w-4 h-4"></i>';
+        playIconWrap.innerHTML = state.isPlaying
+          ? '<i data-lucide="pause" class="w-4 h-4"></i>'
+          : '<i data-lucide="play" class="w-4 h-4"></i>';
         lucide.createIcons();
       }
 
       // ==========================================
+      // Keyframe Markers Track & Control Bar
+      // ==========================================
+      function getSelectedTarget() {
+        return state.targets.find(t => t.id === state.selectedTargetId) || state.targets[0] || null;
+      }
+
+      function findNearestKeyframeIndex(target, t) {
+        if (!target || !target.keyframes.length) return -1;
+        return target.keyframes.findIndex(k => Math.abs(k.t - t) <= 0.18);
+      }
+
+      function renderKeyframeUI() {
+        keyframeTrack.innerHTML = '';
+        const selected = getSelectedTarget();
+        if (!selected || state.duration <= 0) {
+          keyframeBar.classList.add('hidden');
+          return;
+        }
+        keyframeBar.classList.remove('hidden');
+
+        // Render markers on timeline for selected target
+        selected.keyframes.forEach((kf) => {
+          const pct = clamp((kf.t / Math.max(0.1, state.duration)) * 100, 0, 100);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isHiddenKf = kf.visible === false;
+          btn.className = 'absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full border-2 border-slate-900 shadow hover:scale-125 transition focus:outline-none';
+          btn.style.left = `${pct}%`;
+          btn.style.backgroundColor = isHiddenKf ? '#94a3b8' : selected.color;
+          btn.title = `${formatTime(kf.t)} ${isHiddenKf ? '(画面外・非表示)' : '(表示)'} に移動`;
+          btn.setAttribute('aria-label', btn.title);
+          btn.addEventListener('click', () => {
+            if (state.isExporting) return;
+            pausePlayback();
+            seekTo(kf.t);
+          });
+          keyframeTrack.appendChild(btn);
+        });
+
+        updateKeyframeBarState();
+      }
+
+      function updateKeyframeBarState() {
+        const selected = getSelectedTarget();
+        if (!selected) {
+          keyframeBar.classList.add('hidden');
+          return;
+        }
+        keyframeBar.classList.remove('hidden');
+        kfTargetDot.style.backgroundColor = selected.enabled ? selected.color : '#94a3b8';
+
+        const isHiddenNow = selected.frameVisible === false;
+        kfStatusLabel.textContent = `選択中: ${selected.name}（キーフレーム ${selected.keyframes.length}点${isHiddenNow ? '・現在非表示' : ''}）`;
+
+        kfToggleVisibleLabel.textContent = isHiddenNow ? 'ここから再表示' : 'ここから非表示（画面外）';
+        kfToggleVisibleBtn.className = isHiddenNow
+          ? 'inline-flex items-center gap-1 bg-emerald-900/70 hover:bg-emerald-800 text-emerald-200 px-2.5 py-1.5 rounded-lg font-medium transition'
+          : 'inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-amber-300 px-2.5 py-1.5 rounded-lg font-medium transition';
+
+        const nearIdx = findNearestKeyframeIndex(selected, state.currentTime);
+        kfDeleteBtn.disabled = state.isExporting || nearIdx < 0 || selected.keyframes.length <= 1;
+      }
+
+      kfToggleVisibleBtn.addEventListener('click', () => {
+        if (state.isExporting) return;
+        const selected = getSelectedTarget();
+        if (!selected) return;
+        pushUndoSnapshot();
+        const nextVisible = selected.frameVisible === false;
+        if (nextVisible) {
+          drawSourceToRawCanvas();
+          updateTargetTemplate(selected);
+        }
+        recordKeyframe(selected, state.currentTime, nextVisible);
+        renderTargetList();
+        renderKeyframeUI();
+        renderCurrentFrame(false, true);
+        showToast(
+          nextVisible
+            ? `${selected.name} を ${formatTime(state.currentTime)} から再表示にしました`
+            : `${selected.name} を ${formatTime(state.currentTime)} から非表示（画面外）にしました`,
+          'info'
+        );
+      });
+
+      kfDeleteBtn.addEventListener('click', () => {
+        if (state.isExporting) return;
+        const selected = getSelectedTarget();
+        if (!selected || selected.keyframes.length <= 1) return;
+        const idx = findNearestKeyframeIndex(selected, state.currentTime);
+        if (idx < 0) return;
+        pushUndoSnapshot();
+        selected.keyframes.splice(idx, 1);
+        applyKeyframeIfSeeked(state.currentTime);
+        renderTargetList();
+        renderKeyframeUI();
+        renderCurrentFrame(false, true);
+        showToast('この時刻のキーフレームを削除しました', 'info');
+      });
+
+      // ==========================================
       // Target List UI & Management
       // ==========================================
-      function addTarget(normBox, customName = null) {
+      function addTarget(normBox, customName = null, recordUndo = true) {
+        if (recordUndo) pushUndoSnapshot();
         const color = TARGET_COLORS[(state.nextTargetNum - 1) % TARGET_COLORS.length];
         const target = {
           id: `t_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -1732,6 +1955,7 @@
           vy: 0,
           confidence: 1.0,
           enabled: true,
+          frameVisible: true,
           origFeatures: null,
           features: null,
           lastAppliedKfIndex: -1,
@@ -1743,10 +1967,25 @@
 
         drawSourceToRawCanvas();
         updateTargetTemplate(target);
-        recordKeyframe(target, state.currentTime);
+        recordKeyframe(target, state.currentTime, true);
         renderTargetList();
+        renderKeyframeUI();
         renderCurrentFrame(false, true);
         return target;
+      }
+
+      function deleteTargetById(targetId) {
+        const target = state.targets.find(item => item.id === targetId);
+        if (!target) return;
+        pushUndoSnapshot();
+        state.targets = state.targets.filter(item => item.id !== targetId);
+        if (state.selectedTargetId === targetId) {
+          state.selectedTargetId = state.targets[0]?.id || null;
+        }
+        renderTargetList();
+        renderKeyframeUI();
+        renderCurrentFrame(false, true);
+        showToast(`${target.name} を削除しました`, 'info');
       }
 
       function renderTargetList() {
@@ -1762,9 +2001,16 @@
         for (const t of state.targets) {
           const row = document.createElement('div');
           const isSelected = t.id === state.selectedTargetId;
-          row.className = `flex items-center justify-between gap-2 p-2.5 rounded-xl border transition ${
-            isSelected ? 'bg-blue-50/70 border-blue-300' : 'bg-slate-50 border-slate-200'
+          row.className = `flex items-center justify-between gap-2 p-2.5 rounded-xl border transition cursor-pointer ${
+            isSelected ? 'bg-blue-50/70 border-blue-300' : 'bg-slate-50 border-slate-200 hover:bg-slate-100/70'
           }`;
+          row.addEventListener('click', (e) => {
+            if (e.target.closest('button')) return;
+            state.selectedTargetId = t.id;
+            renderTargetList();
+            renderKeyframeUI();
+            renderCurrentFrame(false, true);
+          });
 
           const left = document.createElement('div');
           left.className = 'flex items-center gap-2 min-w-0 flex-1';
@@ -1797,8 +2043,11 @@
           }`;
           toggleBtn.textContent = t.enabled ? 'ON' : 'OFF';
           toggleBtn.addEventListener('click', () => {
+            if (state.isExporting) return;
+            pushUndoSnapshot();
             t.enabled = !t.enabled;
             renderTargetList();
+            renderKeyframeUI();
             renderCurrentFrame(false, true);
           });
 
@@ -1808,12 +2057,8 @@
           delBtn.setAttribute('aria-label', `${t.name}を削除`);
           delBtn.innerHTML = '<i data-lucide="trash-2" class="w-4 h-4"></i>';
           delBtn.addEventListener('click', () => {
-            state.targets = state.targets.filter(item => item.id !== t.id);
-            if (state.selectedTargetId === t.id) {
-              state.selectedTargetId = state.targets[0]?.id || null;
-            }
-            renderTargetList();
-            renderCurrentFrame(false, true);
+            if (state.isExporting) return;
+            deleteTargetById(t.id);
           });
 
           actions.appendChild(toggleBtn);
@@ -1859,37 +2104,38 @@
         const handleTolX = 18 / Math.max(1, stageCanvas.getBoundingClientRect().width);
         const handleTolY = 18 / Math.max(1, stageCanvas.getBoundingClientRect().height);
 
-        // 1. Check resize handle hit (top-most target first)
         for (let i = state.targets.length - 1; i >= 0; i--) {
           const t = state.targets[i];
           const hx = t.x + t.w;
           const hy = t.y + t.h;
           if (Math.abs(pos.x - hx) <= handleTolX && Math.abs(pos.y - hy) <= handleTolY) {
+            pushUndoSnapshot();
             state.dragMode = 'resize';
             state.dragTargetId = t.id;
             state.selectedTargetId = t.id;
             state.dragStart = pos;
             state.dragBoxStart = { x: t.x, y: t.y, w: t.w, h: t.h };
             renderTargetList();
+            renderKeyframeUI();
             return;
           }
         }
 
-        // 2. Check inside existing box hit (move / correct tracking)
         for (let i = state.targets.length - 1; i >= 0; i--) {
           const t = state.targets[i];
           if (pos.x >= t.x && pos.x <= t.x + t.w && pos.y >= t.y && pos.y <= t.y + t.h) {
+            pushUndoSnapshot();
             state.dragMode = 'move';
             state.dragTargetId = t.id;
             state.selectedTargetId = t.id;
             state.dragStart = pos;
             state.dragBoxStart = { x: t.x, y: t.y, w: t.w, h: t.h };
             renderTargetList();
+            renderKeyframeUI();
             return;
           }
         }
 
-        // 3. Otherwise start creating a new protected child box
         state.dragMode = 'create';
         state.dragStart = pos;
         state.draftBox = { x: pos.x, y: pos.y, w: 0, h: 0 };
@@ -1932,8 +2178,13 @@
 
         if (state.dragMode === 'create' && state.draftBox) {
           if (state.draftBox.w >= 0.035 && state.draftBox.h >= 0.045) {
-            const added = addTarget(state.draftBox);
-            showToast(`${added.name} を登録しました（自動追従ON）`, 'success');
+            const added = addTarget(state.draftBox, null, true);
+            const modeLabel = state.trackingMode === 'auto'
+              ? '自動追従ON'
+              : state.trackingMode === 'keyframe'
+              ? 'キーフレーム補間'
+              : '固定枠';
+            showToast(`${added.name} を登録しました（${modeLabel}）`, 'success');
           }
           state.draftBox = null;
         } else if ((state.dragMode === 'move' || state.dragMode === 'resize') && state.dragTargetId) {
@@ -1941,8 +2192,9 @@
           if (t) {
             drawSourceToRawCanvas();
             updateTargetTemplate(t);
-            recordKeyframe(t, state.currentTime);
+            recordKeyframe(t, state.currentTime, true);
             renderTargetList();
+            renderKeyframeUI();
             showToast(`${t.name} の位置を補正しました`, 'info');
           }
         }
@@ -1958,7 +2210,7 @@
       stageCanvas.addEventListener('pointercancel', finishPointerDrag);
 
       // ==========================================
-      // Video Loading (User File & Demo)
+      // Video Loading (User File, Drag&Drop, & Demo)
       // ==========================================
       function loadDemoVideo() {
         pausePlayback();
@@ -1967,9 +2219,12 @@
         state.currentTime = 0;
         state.lastTrackTime = -1;
         state.targets = [];
+        state.undoStack = [];
         state.nextTargetNum = 1;
         state.selectedTargetId = null;
         state.detectedFaces = [];
+        state.sourceWidth = 854;
+        state.sourceHeight = 480;
 
         resizeProcessingBuffers(854, 480);
         seekSlider.max = String(DEMO_DURATION);
@@ -1978,7 +2233,6 @@
         sourceBadge.textContent = 'デモ動画（公園・手振れあり）';
         setStatus('デモ動画を読み込み済み：再生で自動追従を確認できます', 'bg-emerald-500');
 
-        // Pre-place 1 protected target on the red-shirt child at t=0
         drawSourceToRawCanvas();
         const child = getDemoChildPosition(0);
         const { sx, sy } = getDemoCameraShake(0);
@@ -1989,15 +2243,14 @@
           y: clamp(cy - 0.13, 0, 0.72),
           w: 0.11,
           h: 0.27
-        }, 'うちの子 1');
+        }, 'うちの子 1', false);
 
+        updateUndoButton();
         renderCurrentFrame(false, true);
       }
 
-      videoFileInput.addEventListener('change', (evt) => {
-        const file = evt.target.files && evt.target.files[0];
+      function loadVideoFile(file) {
         if (!file) return;
-
         pausePlayback();
         if (state.videoUrl) {
           URL.revokeObjectURL(state.videoUrl);
@@ -2011,14 +2264,16 @@
           state.mode = 'video';
           const vw = sourceVideo.videoWidth || 854;
           const vh = sourceVideo.videoHeight || 480;
-          // Cap internal processing resolution to 1280px max width for smooth mobile/desktop speed
-          const scale = vw > 1280 ? 1280 / vw : 1;
-          resizeProcessingBuffers(Math.round(vw * scale), Math.round(vh * scale));
+          state.sourceWidth = vw;
+          state.sourceHeight = vh;
+          const scaled = computeScaledDimensions(vw, vh, state.exportMaxEdge);
+          resizeProcessingBuffers(scaled.w, scaled.h);
 
           state.duration = Number.isFinite(sourceVideo.duration) ? sourceVideo.duration : 10;
           state.currentTime = 0;
           state.lastTrackTime = -1;
           state.targets = [];
+          state.undoStack = [];
           state.nextTargetNum = 1;
           state.selectedTargetId = null;
           state.detectedFaces = [];
@@ -2026,14 +2281,16 @@
           seekSlider.max = String(state.duration);
           seekSlider.value = '0';
           durationLabel.textContent = formatTime(state.duration);
-          sourceBadge.textContent = `${file.name} (${vw}×${vh})`;
+          sourceBadge.textContent = `${file.name} (${scaled.w}×${scaled.h})`;
+          updateUndoButton();
           renderTargetList();
+          renderKeyframeUI();
 
           sourceVideo.currentTime = 0.01;
         };
 
         sourceVideo.onseeked = () => {
-          if (state.mode === 'video' && !state.isPlaying) {
+          if (state.mode === 'video' && !state.isPlaying && !state.isExporting) {
             state.currentTime = sourceVideo.currentTime;
             renderCurrentFrame(false, true);
             if (state.targets.length === 0) {
@@ -2046,6 +2303,43 @@
           showToast('この動画形式はブラウザで読み込めませんでした（MP4/MOV/WebM推奨）', 'error');
           setStatus('動画の読み込みに失敗しました', 'bg-rose-500');
         };
+      }
+
+      videoFileInput.addEventListener('change', (evt) => {
+        const file = evt.target.files && evt.target.files[0];
+        videoFileInput.value = '';
+        if (file) loadVideoFile(file);
+      });
+
+      // Drag & Drop video loading on stage
+      let dragDepth = 0;
+      canvasWrapper.addEventListener('dragenter', (evt) => {
+        if (state.isExporting) return;
+        evt.preventDefault();
+        dragDepth += 1;
+        dropOverlay.classList.remove('hidden');
+      });
+      canvasWrapper.addEventListener('dragover', (evt) => {
+        if (state.isExporting) return;
+        evt.preventDefault();
+      });
+      canvasWrapper.addEventListener('dragleave', (evt) => {
+        evt.preventDefault();
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) dropOverlay.classList.add('hidden');
+      });
+      canvasWrapper.addEventListener('drop', (evt) => {
+        evt.preventDefault();
+        dragDepth = 0;
+        dropOverlay.classList.add('hidden');
+        if (state.isExporting) return;
+        const file = evt.dataTransfer && evt.dataTransfer.files && evt.dataTransfer.files[0];
+        if (!file) return;
+        if (!file.type.startsWith('video/')) {
+          showToast('動画ファイル（MP4/MOV/WebMなど）をドロップしてください', 'error');
+          return;
+        }
+        loadVideoFile(file);
       });
 
       // ==========================================
@@ -2084,8 +2378,8 @@
         state.isExporting = true;
         state.exportCancelled = false;
         recordedChunks = [];
+        setExportControlsDisabled(true);
 
-        // Reset to start & apply initial keyframe
         state.currentTime = 0;
         state.lastTrackTime = -1;
         state.prevShakeGray = null;
@@ -2103,7 +2397,6 @@
           });
         }
 
-        // Prepare video + audio stream
         const canvasStream = stageCanvas.captureStream(30);
         const tracks = [...canvasStream.getVideoTracks()];
 
@@ -2134,7 +2427,8 @@
 
         const combinedStream = new MediaStream(tracks);
         const mimeType = getSupportedMimeType();
-        const options = mimeType ? { mimeType, videoBitsPerSecond: 4500000 } : { videoBitsPerSecond: 4500000 };
+        const bitrate = state.exportMaxEdge <= 720 ? 2800000 : 5000000;
+        const options = mimeType ? { mimeType, videoBitsPerSecond: bitrate } : { videoBitsPerSecond: bitrate };
 
         try {
           activeRecorder = new MediaRecorder(combinedStream, options);
@@ -2149,6 +2443,7 @@
         activeRecorder.onstop = () => {
           if (state.mode === 'video') {
             sourceVideo.muted = true;
+            sourceVideo.playbackRate = state.playbackRate;
           }
           if (!state.exportCancelled && recordedChunks.length > 0) {
             const actualMime = activeRecorder.mimeType || mimeType || 'video/webm';
@@ -2170,6 +2465,7 @@
           }
 
           state.isExporting = false;
+          setExportControlsDisabled(false);
           exportBtn.disabled = false;
           exportBtn.classList.remove('opacity-50', 'cursor-not-allowed');
           cancelExportBtn.classList.add('hidden');
@@ -2177,12 +2473,11 @@
           renderCurrentFrame(false, true);
         };
 
-        // UI state for exporting
         exportBtn.disabled = true;
         exportBtn.classList.add('opacity-50', 'cursor-not-allowed');
         cancelExportBtn.classList.remove('hidden');
         exportProgressBox.classList.remove('hidden');
-        exportProgressLabel.textContent = '自動追従・モザイク処理しながら書き出し中...';
+        exportProgressLabel.textContent = `書き出し中（${state.exportMaxEdge}p・等倍処理）...`;
         exportProgressPct.textContent = '0%';
         exportProgressBar.style.width = '0%';
         setStatus('動画を書き出しています（タブを閉じずにお待ちください）', 'bg-blue-500');
@@ -2210,9 +2505,10 @@
       }
 
       // ==========================================
-      // Controls Event Listeners
+      // Controls & Keyboard Shortcuts
       // ==========================================
       loadDemoBtn.addEventListener('click', () => {
+        if (state.isExporting) return;
         loadDemoVideo();
         showToast('デモ動画を読み込みました。「再生」で追従を確認できます', 'info');
       });
@@ -2221,6 +2517,18 @@
         if (state.isExporting) return;
         if (state.isPlaying) pausePlayback();
         else startPlayback();
+      });
+
+      speedToggleBtn.addEventListener('click', () => {
+        if (state.isExporting) return;
+        state.playbackRate = state.playbackRate === 1.0 ? 0.5 : 1.0;
+        speedToggleBtn.textContent = state.playbackRate === 0.5 ? '0.5x' : '1.0x';
+        speedToggleBtn.classList.toggle('bg-amber-600', state.playbackRate === 0.5);
+        speedToggleBtn.classList.toggle('bg-slate-800', state.playbackRate === 1.0);
+        if (state.mode === 'video') {
+          sourceVideo.playbackRate = state.playbackRate;
+        }
+        showToast(state.playbackRate === 0.5 ? '0.5倍速スロー再生に切り替えました' : '通常速度（1.0x）に戻しました', 'info');
       });
 
       function seekTo(newTime) {
@@ -2243,21 +2551,25 @@
       });
 
       stepBackBtn.addEventListener('click', () => {
+        if (state.isExporting) return;
         pausePlayback();
         seekTo(state.currentTime - 0.5);
       });
 
       stepFwdBtn.addEventListener('click', () => {
+        if (state.isExporting) return;
         pausePlayback();
         seekTo(state.currentTime + 0.5);
       });
 
       resetStartBtn.addEventListener('click', () => {
+        if (state.isExporting) return;
         pausePlayback();
         seekTo(0);
       });
 
       toggleOverlayBtn.addEventListener('click', () => {
+        if (state.isExporting) return;
         state.showOverlay = !state.showOverlay;
         overlayBtnLabel.textContent = state.showOverlay ? '枠: 表示' : '枠: 非表示';
         renderCurrentFrame(false, true);
@@ -2265,6 +2577,7 @@
 
       viewModeBtns.forEach(btn => {
         btn.addEventListener('click', () => {
+          if (state.isExporting) return;
           state.viewMode = btn.dataset.view;
           viewModeBtns.forEach(b => {
             const active = b.dataset.view === state.viewMode;
@@ -2276,10 +2589,15 @@
         });
       });
 
+      undoBtn.addEventListener('click', performUndo);
+
       clearTargetsBtn.addEventListener('click', () => {
+        if (state.isExporting || state.targets.length === 0) return;
+        pushUndoSnapshot();
         state.targets = [];
         state.selectedTargetId = null;
         renderTargetList();
+        renderKeyframeUI();
         renderCurrentFrame(false, true);
         showToast('すべての保護対象を解除しました', 'info');
       });
@@ -2295,6 +2613,7 @@
       }
 
       mosaicModeSelect.addEventListener('change', (evt) => {
+        if (state.isExporting) return;
         state.mosaicMode = evt.target.value;
         updateModeDescription();
         if (state.mosaicMode === 'ai-faces-only') {
@@ -2304,22 +2623,26 @@
       });
 
       effectTypeSelect.addEventListener('change', (evt) => {
+        if (state.isExporting) return;
         state.effectType = evt.target.value;
         renderCurrentFrame(false, true);
       });
 
       maskShapeSelect.addEventListener('change', (evt) => {
+        if (state.isExporting) return;
         state.maskShape = evt.target.value;
         renderCurrentFrame(false, true);
       });
 
       strengthSlider.addEventListener('input', (evt) => {
+        if (state.isExporting) return;
         state.strength = parseInt(evt.target.value, 10);
         strengthValue.textContent = String(state.strength);
         renderCurrentFrame(false, true);
       });
 
       marginSlider.addEventListener('input', (evt) => {
+        if (state.isExporting) return;
         const pct = parseInt(evt.target.value, 10);
         state.marginScale = pct / 100;
         marginValue.textContent = `${pct}%`;
@@ -2339,18 +2662,68 @@
       }
 
       trackingModeSelect.addEventListener('change', (evt) => {
+        if (state.isExporting) return;
         state.trackingMode = evt.target.value;
         updateTrackingModeDesc();
         renderCurrentFrame(false, true);
       });
 
       featherToggle.addEventListener('change', (evt) => {
+        if (state.isExporting) return;
         state.featherEnabled = evt.target.checked;
         renderCurrentFrame(false, true);
       });
 
+      qualitySelect.addEventListener('change', (evt) => {
+        if (state.isExporting) return;
+        state.exportMaxEdge = parseInt(evt.target.value, 10);
+        if (state.mode === 'video') {
+          const scaled = computeScaledDimensions(state.sourceWidth, state.sourceHeight, state.exportMaxEdge);
+          resizeProcessingBuffers(scaled.w, scaled.h);
+          const namePart = sourceBadge.textContent.replace(/\s*\(\d+×\d+\)$/, '');
+          sourceBadge.textContent = `${namePart} (${scaled.w}×${scaled.h})`;
+          renderCurrentFrame(false, true);
+        }
+        showToast(`書き出し画質を ${state.exportMaxEdge}p に設定しました`, 'info');
+      });
+
       exportBtn.addEventListener('click', startExport);
       cancelExportBtn.addEventListener('click', cancelExport);
+
+      // Keyboard Shortcuts (PC)
+      document.addEventListener('keydown', (evt) => {
+        if (state.isExporting) return;
+        if (!helpModal.classList.contains('hidden')) {
+          if (evt.key === 'Escape') closeHelp();
+          return;
+        }
+        const tag = evt.target && evt.target.tagName;
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+        if ((evt.ctrlKey || evt.metaKey) && evt.key.toLowerCase() === 'z') {
+          evt.preventDefault();
+          performUndo();
+          return;
+        }
+        if (evt.code === 'Space') {
+          evt.preventDefault();
+          if (state.isPlaying) pausePlayback();
+          else startPlayback();
+        } else if (evt.key === 'ArrowLeft') {
+          evt.preventDefault();
+          pausePlayback();
+          seekTo(state.currentTime - (evt.shiftKey ? 0.1 : 0.5));
+        } else if (evt.key === 'ArrowRight') {
+          evt.preventDefault();
+          pausePlayback();
+          seekTo(state.currentTime + (evt.shiftKey ? 0.1 : 0.5));
+        } else if (evt.key === 'Delete' || evt.key === 'Backspace') {
+          if (state.selectedTargetId) {
+            evt.preventDefault();
+            deleteTargetById(state.selectedTargetId);
+          }
+        }
+      });
 
       // Help modal
       function openHelp() {
@@ -2373,6 +2746,7 @@
       // ==========================================
       lucide.createIcons();
       updateModeDescription();
+      updateTrackingModeDesc();
       loadDemoVideo();
     })();
   </script>
