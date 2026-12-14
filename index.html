@@ -145,6 +145,29 @@
             </div>
           </div>
 
+          <!-- Direct Under-Video Frame Adjust Bar (Zero eye/finger distance) -->
+          <div class="bg-slate-950/95 text-white px-2.5 sm:px-4 py-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1">
+              <button id="nudgeLeftBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-white min-w-[40px] min-h-[38px] px-2 rounded-lg text-xs font-bold flex items-center justify-center transition" aria-label="左へ微調整" title="左へ微調整">←</button>
+              <button id="nudgeUpBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-white min-w-[40px] min-h-[38px] px-2 rounded-lg text-xs font-bold flex items-center justify-center transition" aria-label="上へ微調整" title="上へ微調整">↑</button>
+              <button id="nudgeDownBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-white min-w-[40px] min-h-[38px] px-2 rounded-lg text-xs font-bold flex items-center justify-center transition" aria-label="下へ微調整" title="下へ微調整">↓</button>
+              <button id="nudgeRightBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-white min-w-[40px] min-h-[38px] px-2 rounded-lg text-xs font-bold flex items-center justify-center transition" aria-label="右へ微調整" title="右へ微調整">→</button>
+              <span class="w-px h-5 bg-slate-800 mx-0.5"></span>
+              <button id="shrinkBoxBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-slate-200 min-h-[38px] px-2.5 rounded-lg text-xs font-semibold transition" title="選択枠を少し縮小" aria-label="枠を縮小">－</button>
+              <button id="growBoxBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-slate-200 min-h-[38px] px-2.5 rounded-lg text-xs font-semibold transition" title="選択枠を少し拡大" aria-label="枠を拡大">＋</button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="addCenterBoxBtn" type="button" class="inline-flex items-center gap-1 bg-blue-600/25 hover:bg-blue-600/40 text-blue-200 border border-blue-500/40 min-h-[38px] px-2.5 rounded-lg text-xs font-semibold transition" title="中央に新しい枠を追加">
+                <i data-lucide="plus-square" class="w-3.5 h-3.5"></i>
+                <span>枠追加</span>
+              </button>
+              <button id="undoBtn" type="button" disabled class="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed min-h-[38px] px-2.5 rounded-lg text-xs font-medium transition" title="直前の枠操作を元に戻す（Ctrl+Z）">
+                <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+                <span>戻す</span>
+              </button>
+            </div>
+          </div>
+
           <!-- Playback & Timeline Controls -->
           <div class="bg-slate-900 text-white px-3 sm:px-4 py-3 border-t border-slate-800">
             <!-- Timeline Scrubber + Keyframe Markers -->
@@ -283,35 +306,11 @@
               <i data-lucide="users" class="w-4 h-4 text-blue-600"></i>
               保護対象（モザイク除外）
             </h2>
-            <div class="flex items-center gap-2">
-              <button id="undoBtn" type="button" disabled class="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-blue-600 disabled:opacity-35 disabled:cursor-not-allowed transition" title="直前の枠操作を元に戻す（Ctrl+Z）">
-                <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
-                <span>戻す</span>
-              </button>
-              <button id="clearTargetsBtn" type="button" class="text-xs text-slate-500 hover:text-rose-600 font-medium transition">
-                すべて解除
-              </button>
-            </div>
+            <button id="clearTargetsBtn" type="button" class="text-xs text-slate-500 hover:text-rose-600 font-medium transition">
+              すべて解除
+            </button>
           </div>
-          <p class="text-xs text-slate-500 mb-2.5">映像をドラッグして囲むか、下のボタンから中央へ枠を追加できます。</p>
-
-          <!-- Quick Add + Touch Fine-Adjust Pad -->
-          <div class="mb-3 p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <button id="addCenterBoxBtn" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold py-2 px-2.5 rounded-lg transition">
-                <i data-lucide="plus-square" class="w-3.5 h-3.5"></i>
-                <span>中央に枠を追加</span>
-              </button>
-              <button id="shrinkBoxBtn" type="button" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold py-2 px-2.5 rounded-lg transition" title="選択枠を少し縮小" aria-label="枠を縮小">－縮小</button>
-              <button id="growBoxBtn" type="button" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold py-2 px-2.5 rounded-lg transition" title="選択枠を少し拡大" aria-label="枠を拡大">＋拡大</button>
-            </div>
-            <div class="grid grid-cols-4 gap-1.5">
-              <button id="nudgeLeftBtn" type="button" class="bg-white hover:bg-slate-100 active:bg-slate-200 text-slate-700 border border-slate-200 py-2 rounded-lg text-xs font-bold flex items-center justify-center transition" aria-label="左へ微調整">← 左</button>
-              <button id="nudgeUpBtn" type="button" class="bg-white hover:bg-slate-100 active:bg-slate-200 text-slate-700 border border-slate-200 py-2 rounded-lg text-xs font-bold flex items-center justify-center transition" aria-label="上へ微調整">↑ 上</button>
-              <button id="nudgeDownBtn" type="button" class="bg-white hover:bg-slate-100 active:bg-slate-200 text-slate-700 border border-slate-200 py-2 rounded-lg text-xs font-bold flex items-center justify-center transition" aria-label="下へ微調整">↓ 下</button>
-              <button id="nudgeRightBtn" type="button" class="bg-white hover:bg-slate-100 active:bg-slate-200 text-slate-700 border border-slate-200 py-2 rounded-lg text-xs font-bold flex items-center justify-center transition" aria-label="右へ微調整">→ 右</button>
-            </div>
-          </div>
+          <p class="text-xs text-slate-500 mb-3">映像をドラッグするか、映像直下の「枠追加・←↑↓→・－＋」で調整できます。</p>
 
           <div id="targetList" class="space-y-2 max-h-56 overflow-y-auto pr-0.5">
             <!-- Dynamic target items -->
