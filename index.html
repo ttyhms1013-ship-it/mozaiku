@@ -21,6 +21,20 @@
     }
     input[type="range"] {
       accent-color: #2563eb;
+      touch-action: pan-x;
+    }
+    button, label {
+      touch-action: manipulation;
+    }
+    @media (max-width: 640px) {
+      input[type="range"]::-webkit-slider-thumb {
+        width: 22px;
+        height: 22px;
+      }
+      input[type="range"]::-moz-range-thumb {
+        width: 22px;
+        height: 22px;
+      }
     }
     .glass-badge {
       background: rgba(15, 23, 42, 0.72);
@@ -119,10 +133,10 @@
           </div>
 
           <!-- Canvas Stage (with Drag & Drop Overlay) -->
-          <div id="canvasWrapper" class="relative w-full min-h-[240px] max-h-[65vh] bg-slate-950 flex items-center justify-center overflow-hidden">
-            <canvas id="stageCanvas" width="854" height="480" class="block max-w-full max-h-[65vh] w-auto h-auto cursor-crosshair"></canvas>
+          <div id="canvasWrapper" class="relative w-full min-h-[200px] max-h-[50vh] sm:max-h-[65vh] bg-slate-950 flex items-center justify-center overflow-hidden">
+            <canvas id="stageCanvas" width="854" height="480" class="block max-w-full max-h-[50vh] sm:max-h-[65vh] w-auto h-auto cursor-crosshair"></canvas>
             <!-- Hidden real video element -->
-            <video id="sourceVideo" playsinline muted crossorigin="anonymous" class="hidden"></video>
+            <video id="sourceVideo" playsinline webkit-playsinline muted crossorigin="anonymous" class="hidden"></video>
             <!-- Drag & Drop Overlay -->
             <div id="dropOverlay" class="hidden absolute inset-0 z-20 bg-blue-600/80 backdrop-blur-sm flex flex-col items-center justify-center text-white pointer-events-none border-4 border-dashed border-white/80 m-2 rounded-xl">
               <i data-lucide="file-video" class="w-10 h-10 mb-2"></i>
@@ -147,20 +161,20 @@
             <!-- Buttons Row -->
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <button id="playPauseBtn" type="button" class="inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl transition min-w-[92px]">
+                <button id="playPauseBtn" type="button" class="inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold px-3.5 py-2.5 sm:py-2 rounded-xl transition min-w-[92px] min-h-[42px] sm:min-h-0">
                   <span id="playIconWrap" class="inline-flex items-center"><i data-lucide="play" class="w-4 h-4"></i></span>
                   <span id="playBtnText">再生</span>
                 </button>
-                <button id="stepBackBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2 rounded-xl transition" title="0.5秒戻る（←キー）" aria-label="0.5秒戻る">
+                <button id="stepBackBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2.5 sm:p-2 rounded-xl transition min-w-[42px] min-h-[42px] sm:min-w-0 sm:min-h-0 flex items-center justify-center" title="0.5秒戻る（←キー）" aria-label="0.5秒戻る">
                   <i data-lucide="rewind" class="w-4 h-4"></i>
                 </button>
-                <button id="stepFwdBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2 rounded-xl transition" title="0.5秒進む（→キー）" aria-label="0.5秒進む">
+                <button id="stepFwdBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2.5 sm:p-2 rounded-xl transition min-w-[42px] min-h-[42px] sm:min-w-0 sm:min-h-0 flex items-center justify-center" title="0.5秒進む（→キー）" aria-label="0.5秒進む">
                   <i data-lucide="fast-forward" class="w-4 h-4"></i>
                 </button>
-                <button id="resetStartBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2 rounded-xl transition" title="先頭に戻る" aria-label="先頭に戻る">
+                <button id="resetStartBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2.5 sm:p-2 rounded-xl transition min-w-[42px] min-h-[42px] sm:min-w-0 sm:min-h-0 flex items-center justify-center" title="先頭に戻る" aria-label="先頭に戻る">
                   <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
                 </button>
-                <button id="speedToggleBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-mono font-semibold px-2.5 py-2 rounded-xl transition" title="再生速度切替（1.0x / 0.5xスロー）">
+                <button id="speedToggleBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-mono font-semibold px-3 py-2.5 sm:py-2 rounded-xl transition min-h-[42px] sm:min-h-0" title="再生速度切替（1.0x / 0.5xスロー）">
                   1.0x
                 </button>
               </div>
@@ -193,8 +207,24 @@
           </div>
         </div>
 
-        <!-- Hint Bar under Canvas -->
-        <div class="bg-blue-50 border border-blue-200 text-blue-900 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm flex items-start gap-2.5">
+        <!-- Mobile Section Tabs (shown only below lg) -->
+        <div id="mobileTabBar" class="lg:hidden grid grid-cols-3 gap-1 bg-white border border-slate-200 p-1 rounded-2xl shadow-sm">
+          <button type="button" data-mobile-tab="targets" class="mobile-tab-btn py-2.5 px-2 rounded-xl text-xs font-bold bg-blue-600 text-white transition flex items-center justify-center gap-1">
+            <i data-lucide="users" class="w-3.5 h-3.5"></i>
+            <span>保護対象</span>
+          </button>
+          <button type="button" data-mobile-tab="settings" class="mobile-tab-btn py-2.5 px-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center gap-1">
+            <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
+            <span>モザイク設定</span>
+          </button>
+          <button type="button" data-mobile-tab="export" class="mobile-tab-btn py-2.5 px-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center gap-1">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>書き出し</span>
+          </button>
+        </div>
+
+        <!-- Hint Bar under Canvas (Desktop always visible) -->
+        <div class="hidden lg:flex bg-blue-50 border border-blue-200 text-blue-900 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm items-start gap-2.5">
           <i data-lucide="hand" class="w-4 h-4 text-blue-600 shrink-0 mt-0.5"></i>
           <p class="leading-relaxed">
             <strong>操作ヒント：</strong>映像上で<strong>ドラッグして枠を描く</strong>と保護対象を追加できます（動画ファイルのドラッグ＆ドロップ読込にも対応）。タイムライン下の丸点（キーフレーム）を選ぶと補正地点へ移動できます。
@@ -202,7 +232,7 @@
         </div>
 
         <!-- Export Card -->
-        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <div id="exportCard" data-mobile-panel="export" class="hidden lg:block bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="min-w-0">
               <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
@@ -226,6 +256,10 @@
             </div>
           </div>
 
+          <p class="mt-2.5 text-[11px] text-slate-500 leading-relaxed lg:hidden">
+            ※スマホでは「標準 720p」が安定します。書き出し中は画面を閉じずにお待ちください（iPhone Safariでは仕様上、保存動画が無音になる場合があります）。
+          </p>
+
           <!-- Export Progress -->
           <div id="exportProgressBox" class="hidden mt-3 pt-3 border-t border-slate-100">
             <div class="flex items-center justify-between text-xs font-medium text-slate-700 mb-1.5">
@@ -243,7 +277,7 @@
       <aside class="lg:col-span-4 flex flex-col gap-3">
 
         <!-- Protected Targets Card -->
-        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <div id="targetsCard" data-mobile-panel="targets" class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
           <div class="flex items-center justify-between gap-2 mb-2.5">
             <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
               <i data-lucide="users" class="w-4 h-4 text-blue-600"></i>
@@ -259,7 +293,25 @@
               </button>
             </div>
           </div>
-          <p class="text-xs text-slate-500 mb-3">きょうだいなど複数人の登録に対応しています。映像をドラッグして追加してください。</p>
+          <p class="text-xs text-slate-500 mb-2.5">映像をドラッグして囲むか、下のボタンから中央へ枠を追加できます。</p>
+
+          <!-- Quick Add + Touch Fine-Adjust Pad -->
+          <div class="mb-3 p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <button id="addCenterBoxBtn" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold py-2 px-2.5 rounded-lg transition">
+                <i data-lucide="plus-square" class="w-3.5 h-3.5"></i>
+                <span>中央に枠を追加</span>
+              </button>
+              <button id="shrinkBoxBtn" type="button" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold py-2 px-2.5 rounded-lg transition" title="選択枠を少し縮小" aria-label="枠を縮小">－縮小</button>
+              <button id="growBoxBtn" type="button" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold py-2 px-2.5 rounded-lg transition" title="選択枠を少し拡大" aria-label="枠を拡大">＋拡大</button>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button id="nudgeLeftBtn" type="button" class="bg-white hover:bg-slate-100 active:bg-slate-200 text-slate-700 border border-slate-200 py-2 rounded-lg text-xs font-bold flex items-center justify-center transition" aria-label="左へ微調整">← 左</button>
+              <button id="nudgeUpBtn" type="button" class="bg-white hover:bg-slate-100 active:bg-slate-200 text-slate-700 border border-slate-200 py-2 rounded-lg text-xs font-bold flex items-center justify-center transition" aria-label="上へ微調整">↑ 上</button>
+              <button id="nudgeDownBtn" type="button" class="bg-white hover:bg-slate-100 active:bg-slate-200 text-slate-700 border border-slate-200 py-2 rounded-lg text-xs font-bold flex items-center justify-center transition" aria-label="下へ微調整">↓ 下</button>
+              <button id="nudgeRightBtn" type="button" class="bg-white hover:bg-slate-100 active:bg-slate-200 text-slate-700 border border-slate-200 py-2 rounded-lg text-xs font-bold flex items-center justify-center transition" aria-label="右へ微調整">→ 右</button>
+            </div>
+          </div>
 
           <div id="targetList" class="space-y-2 max-h-56 overflow-y-auto pr-0.5">
             <!-- Dynamic target items -->
@@ -267,7 +319,7 @@
         </div>
 
         <!-- Mosaic Mode & Tracking Settings -->
-        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-4">
+        <div id="settingsCard" data-mobile-panel="settings" class="hidden lg:block bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-4">
           <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
             <i data-lucide="sliders" class="w-4 h-4 text-blue-600"></i>
             モザイク・追従設定
@@ -458,6 +510,15 @@
       const closeHelpBottomBtn = document.getElementById('closeHelpBottomBtn');
       const toastContainer = document.getElementById('toastContainer');
       const viewModeBtns = Array.from(document.querySelectorAll('.view-mode-btn'));
+      const mobileTabBtns = Array.from(document.querySelectorAll('.mobile-tab-btn'));
+      const mobilePanels = Array.from(document.querySelectorAll('[data-mobile-panel]'));
+      const addCenterBoxBtn = document.getElementById('addCenterBoxBtn');
+      const shrinkBoxBtn = document.getElementById('shrinkBoxBtn');
+      const growBoxBtn = document.getElementById('growBoxBtn');
+      const nudgeLeftBtn = document.getElementById('nudgeLeftBtn');
+      const nudgeRightBtn = document.getElementById('nudgeRightBtn');
+      const nudgeUpBtn = document.getElementById('nudgeUpBtn');
+      const nudgeDownBtn = document.getElementById('nudgeDownBtn');
 
       // ==========================================
       // Offscreen Canvases (Processing & Compositing)
@@ -690,7 +751,7 @@
           resetStartBtn, speedToggleBtn, seekSlider, clearTargetsBtn,
           mosaicModeSelect, effectTypeSelect, maskShapeSelect, strengthSlider,
           marginSlider, trackingModeSelect, featherToggle, qualitySelect,
-          kfToggleVisibleBtn, kfDeleteBtn, toggleOverlayBtn
+          kfToggleVisibleBtn, kfDeleteBtn, toggleOverlayBtn, addCenterBoxBtn, shrinkBoxBtn, growBoxBtn, nudgeLeftBtn, nudgeRightBtn, nudgeUpBtn, nudgeDownBtn
         ];
         controls.forEach(el => {
           if (el) el.disabled = disabled;
@@ -1702,7 +1763,8 @@
           ctx.strokeStyle = activeColor;
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.arc(x + bw, y + bh, 7, 0, Math.PI * 2);
+          const handleR = window.innerWidth < 640 ? 11 : 7;
+          ctx.arc(x + bw, y + bh, handleR, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         }
@@ -2101,8 +2163,9 @@
         stageCanvas.setPointerCapture(evt.pointerId);
 
         const pos = getNormPointerPos(evt);
-        const handleTolX = 18 / Math.max(1, stageCanvas.getBoundingClientRect().width);
-        const handleTolY = 18 / Math.max(1, stageCanvas.getBoundingClientRect().height);
+        const hitPx = (evt.pointerType === 'touch' || window.innerWidth < 640) ? 32 : 18;
+        const handleTolX = hitPx / Math.max(1, stageCanvas.getBoundingClientRect().width);
+        const handleTolY = hitPx / Math.max(1, stageCanvas.getBoundingClientRect().height);
 
         for (let i = state.targets.length - 1; i >= 0; i--) {
           const t = state.targets[i];
@@ -2741,9 +2804,81 @@
         if (evt.target === helpModal) closeHelp();
       });
 
+      // Mobile Tab Switching
+      function setMobileTab(tabName) {
+        mobileTabBtns.forEach(btn => {
+          const active = btn.dataset.mobileTab === tabName;
+          btn.className = `mobile-tab-btn py-2.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 ${
+            active ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+          }`;
+        });
+        mobilePanels.forEach(panel => {
+          const match = panel.dataset.mobilePanel === tabName;
+          panel.classList.toggle('hidden', !match);
+          panel.classList.add('lg:block');
+        });
+      }
+
+      mobileTabBtns.forEach(btn => {
+        btn.addEventListener('click', () => setMobileTab(btn.dataset.mobileTab));
+      });
+
+      // Touch-friendly Quick Add & Micro-Adjust Controls
+      addCenterBoxBtn.addEventListener('click', () => {
+        if (state.isExporting) return;
+        const added = addTarget({ x: 0.38, y: 0.32, w: 0.24, h: 0.36 }, null, true);
+        const modeLabel = state.trackingMode === 'auto'
+          ? '自動追従ON'
+          : state.trackingMode === 'keyframe'
+          ? 'キーフレーム補間'
+          : '固定枠';
+        showToast(`${added.name} を中央に追加しました（${modeLabel}）`, 'success');
+      });
+
+      function adjustSelectedBox(dx, dy, scaleDelta) {
+        if (state.isExporting) return;
+        const t = getSelectedTarget();
+        if (!t) {
+          showToast('先に保護対象を追加してください', 'error');
+          return;
+        }
+        pushUndoSnapshot();
+        if (scaleDelta !== 0) {
+          const cx = t.x + t.w / 2;
+          const cy = t.y + t.h / 2;
+          const nw = clamp(t.w * (1 + scaleDelta), 0.05, 0.96);
+          const nh = clamp(t.h * (1 + scaleDelta), 0.05, 0.96);
+          t.w = nw;
+          t.h = nh;
+          t.x = clamp(cx - nw / 2, 0, 1 - nw);
+          t.y = clamp(cy - nh / 2, 0, 1 - nh);
+        } else {
+          t.x = clamp(t.x + dx, 0, 1 - t.w);
+          t.y = clamp(t.y + dy, 0, 1 - t.h);
+        }
+        drawSourceToRawCanvas();
+        updateTargetTemplate(t);
+        recordKeyframe(t, state.currentTime, true);
+        renderTargetList();
+        renderKeyframeUI();
+        renderCurrentFrame(false, true);
+      }
+
+      nudgeLeftBtn.addEventListener('click', () => adjustSelectedBox(-0.025, 0, 0));
+      nudgeRightBtn.addEventListener('click', () => adjustSelectedBox(0.025, 0, 0));
+      nudgeUpBtn.addEventListener('click', () => adjustSelectedBox(0, -0.025, 0));
+      nudgeDownBtn.addEventListener('click', () => adjustSelectedBox(0, 0.025, 0));
+      growBoxBtn.addEventListener('click', () => adjustSelectedBox(0, 0, 0.12));
+      shrinkBoxBtn.addEventListener('click', () => adjustSelectedBox(0, 0, -0.10));
+
       // ==========================================
       // Initialize App
       // ==========================================
+      if (window.innerWidth < 768) {
+        state.exportMaxEdge = 720;
+        qualitySelect.value = '720';
+      }
+      setMobileTab('targets');
       lucide.createIcons();
       updateModeDescription();
       updateTrackingModeDesc();
