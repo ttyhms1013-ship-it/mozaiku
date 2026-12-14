@@ -85,15 +85,15 @@
     <!-- Step Indicator / Quick Actions Bar -->
     <div class="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 mb-4 shadow-sm">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2">
-          <label id="videoFileLabel" for="videoFileInput" class="cursor-pointer inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition">
-            <i data-lucide="upload" class="w-4 h-4"></i>
+        <div class="grid grid-cols-2 sm:flex sm:items-center gap-2">
+          <label id="videoFileLabel" for="videoFileInput" class="cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs sm:text-sm font-semibold px-3 sm:px-4 py-2.5 rounded-xl shadow-sm transition whitespace-nowrap">
+            <i data-lucide="upload" class="w-4 h-4 shrink-0"></i>
             <span>動画ファイルを選択</span>
           </label>
           <input id="videoFileInput" type="file" accept="video/*" class="hidden" />
 
-          <button id="loadDemoBtn" type="button" class="inline-flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium px-3.5 py-2.5 rounded-xl transition">
-            <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+          <button id="loadDemoBtn" type="button" class="inline-flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-medium px-3 sm:px-3.5 py-2.5 rounded-xl transition whitespace-nowrap">
+            <i data-lucide="sparkles" class="w-4 h-4 text-amber-500 shrink-0"></i>
             <span>デモ動画で試す</span>
           </button>
         </div>
@@ -145,50 +145,60 @@
             </div>
           </div>
 
-          <!-- Direct Under-Video Frame Adjust Bar (Zero eye/finger distance) -->
-          <div class="bg-slate-950/95 text-white px-2.5 sm:px-4 py-2 border-t border-slate-800 space-y-1.5">
+          <!-- Direct Under-Video Frame Adjust Bar (Mobile-aligned grid + Desktop flex) -->
+          <div class="bg-slate-950/95 text-white px-2.5 sm:px-4 py-2 border-t border-slate-800 space-y-2 sm:space-y-1.5">
             <!-- Row 1: Step Mode (left) + Position Nudge + Add/Undo -->
-            <div class="flex flex-wrap items-center justify-between gap-1.5">
-              <div class="flex items-center gap-1">
-                <button id="nudgeStepToggleBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 min-w-[88px] min-h-[36px] px-2.5 rounded-lg text-[11px] font-semibold transition" title="移動幅を「通常」と「1px」で切替">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
+              <div class="grid grid-cols-[88px_1fr] sm:flex sm:items-center gap-1.5 sm:gap-1 w-full sm:w-auto">
+                <button id="nudgeStepToggleBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 min-w-[88px] min-h-[36px] px-2 rounded-lg text-[11px] font-semibold transition whitespace-nowrap" title="移動幅を「通常」と「1px」で切替">
                   移動幅: 通常
                 </button>
-                <button id="nudgeLeftBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-white min-w-[38px] min-h-[36px] px-2 rounded-lg text-xs font-bold flex items-center justify-center transition" aria-label="左へ微調整" title="左へ微調整">←</button>
-                <button id="nudgeUpBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-white min-w-[38px] min-h-[36px] px-2 rounded-lg text-xs font-bold flex items-center justify-center transition" aria-label="上へ微調整" title="上へ微調整">↑</button>
-                <button id="nudgeDownBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-white min-w-[38px] min-h-[36px] px-2 rounded-lg text-xs font-bold flex items-center justify-center transition" aria-label="下へ微調整" title="下へ微調整">↓</button>
-                <button id="nudgeRightBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-white min-w-[38px] min-h-[36px] px-2 rounded-lg text-xs font-bold flex items-center justify-center transition" aria-label="右へ微調整" title="右へ微調整">→</button>
+                <div class="grid grid-cols-4 sm:flex gap-1">
+                  <button id="nudgeLeftBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-white sm:min-w-[38px] min-h-[36px] px-2 rounded-lg text-xs font-bold flex items-center justify-center transition" aria-label="左へ微調整" title="左へ微調整">←</button>
+                  <button id="nudgeUpBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-white sm:min-w-[38px] min-h-[36px] px-2 rounded-lg text-xs font-bold flex items-center justify-center transition" aria-label="上へ微調整" title="上へ微調整">↑</button>
+                  <button id="nudgeDownBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-white sm:min-w-[38px] min-h-[36px] px-2 rounded-lg text-xs font-bold flex items-center justify-center transition" aria-label="下へ微調整" title="下へ微調整">↓</button>
+                  <button id="nudgeRightBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-white sm:min-w-[38px] min-h-[36px] px-2 rounded-lg text-xs font-bold flex items-center justify-center transition" aria-label="右へ微調整" title="右へ微調整">→</button>
+                </div>
               </div>
-              <div class="flex items-center gap-1.5">
-                <button id="addCenterBoxBtn" type="button" class="inline-flex items-center gap-1 bg-blue-600/25 hover:bg-blue-600/40 text-blue-200 border border-blue-500/40 min-h-[36px] px-2.5 rounded-lg text-xs font-semibold transition" title="中央に新しい枠を追加">
-                  <i data-lucide="plus-square" class="w-3.5 h-3.5"></i>
+              <div class="grid grid-cols-2 sm:flex items-center gap-1.5 w-full sm:w-auto">
+                <button id="addCenterBoxBtn" type="button" class="inline-flex items-center justify-center gap-1 bg-blue-600/25 hover:bg-blue-600/40 text-blue-200 border border-blue-500/40 min-h-[36px] px-2.5 rounded-lg text-xs font-semibold transition whitespace-nowrap" title="中央に新しい枠を追加">
+                  <i data-lucide="plus-square" class="w-3.5 h-3.5 shrink-0"></i>
                   <span>枠追加</span>
                 </button>
-                <button id="undoBtn" type="button" disabled class="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed min-h-[36px] px-2.5 rounded-lg text-xs font-medium transition" title="直前の枠操作を元に戻す（Ctrl+Z）">
-                  <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+                <button id="undoBtn" type="button" disabled class="inline-flex items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed min-h-[36px] px-2.5 rounded-lg text-xs font-medium transition whitespace-nowrap" title="直前の枠操作を元に戻す（Ctrl+Z）">
+                  <i data-lucide="undo-2" class="w-3.5 h-3.5 shrink-0"></i>
                   <span>戻す</span>
                 </button>
               </div>
             </div>
 
             <!-- Row 2: Scale Step (left) + Overall / Width-only / Height-only Scale -->
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-slate-300">
-              <button id="scaleStepToggleBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 min-w-[88px] min-h-[32px] px-2.5 rounded-lg text-[11px] font-semibold transition" title="拡縮幅を「通常」と「1px」で切替">
+            <div class="grid grid-cols-[88px_1fr] sm:flex sm:items-center gap-1.5 sm:gap-x-3 text-[11px] text-slate-300">
+              <button id="scaleStepToggleBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 min-w-[88px] min-h-[34px] sm:min-h-[32px] px-2 rounded-lg text-[11px] font-semibold transition whitespace-nowrap" title="拡縮幅を「通常」と「1px」で切替">
                 拡縮幅: 通常
               </button>
-              <div class="flex items-center gap-1">
-                <span class="text-slate-400 font-medium">全体</span>
-                <button id="shrinkBoxBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-slate-100 min-w-[34px] min-h-[32px] px-2 rounded-lg text-xs font-semibold transition" title="選択枠を全体縮小" aria-label="全体を縮小">－</button>
-                <button id="growBoxBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-slate-100 min-w-[34px] min-h-[32px] px-2 rounded-lg text-xs font-semibold transition" title="選択枠を全体拡大" aria-label="全体を拡大">＋</button>
-              </div>
-              <div class="flex items-center gap-1">
-                <span class="text-slate-400 font-medium">幅</span>
-                <button id="shrinkWidthBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-slate-100 min-w-[34px] min-h-[32px] px-2 rounded-lg text-xs font-semibold transition" title="幅のみ縮小" aria-label="幅を縮小">－</button>
-                <button id="growWidthBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-slate-100 min-w-[34px] min-h-[32px] px-2 rounded-lg text-xs font-semibold transition" title="幅のみ拡大" aria-label="幅を拡大">＋</button>
-              </div>
-              <div class="flex items-center gap-1">
-                <span class="text-slate-400 font-medium">高さ</span>
-                <button id="shrinkHeightBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-slate-100 min-w-[34px] min-h-[32px] px-2 rounded-lg text-xs font-semibold transition" title="高さのみ縮小" aria-label="高さを縮小">－</button>
-                <button id="growHeightBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-slate-100 min-w-[34px] min-h-[32px] px-2 rounded-lg text-xs font-semibold transition" title="高さのみ拡大" aria-label="高さを拡大">＋</button>
+              <div class="grid grid-cols-3 sm:flex sm:items-center gap-1.5 sm:gap-x-3">
+                <div class="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-1">
+                  <span class="text-[10px] sm:text-[11px] text-slate-400 font-medium text-center sm:text-left">全体</span>
+                  <div class="grid grid-cols-2 sm:flex gap-1">
+                    <button id="shrinkBoxBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-slate-100 sm:min-w-[34px] min-h-[32px] px-1.5 sm:px-2 rounded-lg text-xs font-semibold flex items-center justify-center transition" title="選択枠を全体縮小" aria-label="全体を縮小">－</button>
+                    <button id="growBoxBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-slate-100 sm:min-w-[34px] min-h-[32px] px-1.5 sm:px-2 rounded-lg text-xs font-semibold flex items-center justify-center transition" title="選択枠を全体拡大" aria-label="全体を拡大">＋</button>
+                  </div>
+                </div>
+                <div class="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-1">
+                  <span class="text-[10px] sm:text-[11px] text-slate-400 font-medium text-center sm:text-left">幅</span>
+                  <div class="grid grid-cols-2 sm:flex gap-1">
+                    <button id="shrinkWidthBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-slate-100 sm:min-w-[34px] min-h-[32px] px-1.5 sm:px-2 rounded-lg text-xs font-semibold flex items-center justify-center transition" title="幅のみ縮小" aria-label="幅を縮小">－</button>
+                    <button id="growWidthBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-slate-100 sm:min-w-[34px] min-h-[32px] px-1.5 sm:px-2 rounded-lg text-xs font-semibold flex items-center justify-center transition" title="幅のみ拡大" aria-label="幅を拡大">＋</button>
+                  </div>
+                </div>
+                <div class="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-1">
+                  <span class="text-[10px] sm:text-[11px] text-slate-400 font-medium text-center sm:text-left">高さ</span>
+                  <div class="grid grid-cols-2 sm:flex gap-1">
+                    <button id="shrinkHeightBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-slate-100 sm:min-w-[34px] min-h-[32px] px-1.5 sm:px-2 rounded-lg text-xs font-semibold flex items-center justify-center transition" title="高さのみ縮小" aria-label="高さを縮小">－</button>
+                    <button id="growHeightBtn" type="button" class="bg-slate-800 hover:bg-slate-700 active:bg-blue-600 text-slate-100 sm:min-w-[34px] min-h-[32px] px-1.5 sm:px-2 rounded-lg text-xs font-semibold flex items-center justify-center transition" title="高さのみ拡大" aria-label="高さを拡大">＋</button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -206,58 +216,65 @@
               <span id="durationLabel" class="text-xs font-mono text-slate-400 w-11 text-right shrink-0">0:12</span>
             </div>
 
-            <!-- Buttons Row -->
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <button id="playPauseBtn" type="button" class="inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold px-3.5 py-2.5 sm:py-2 rounded-xl transition min-w-[92px] min-h-[42px] sm:min-h-0">
-                  <span id="playIconWrap" class="inline-flex items-center"><i data-lucide="play" class="w-4 h-4"></i></span>
-                  <span id="playBtnText">再生</span>
-                </button>
-                <button id="stepBackBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2.5 sm:p-2 rounded-xl transition min-w-[40px] min-h-[42px] sm:min-w-0 sm:min-h-0 flex items-center justify-center" title="5コマ戻る（←キー）" aria-label="5コマ戻る">
-                  <i data-lucide="rewind" class="w-4 h-4"></i>
-                </button>
-                <button id="frameBackBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2.5 sm:p-2 rounded-xl transition min-w-[40px] min-h-[42px] sm:min-w-0 sm:min-h-0 flex items-center justify-center" title="1コマ戻る（, キー）" aria-label="1コマ戻る">
-                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="17 5 7 12 17 19 17 5"></polygon></svg>
-                </button>
-                <button id="frameFwdBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2.5 sm:p-2 rounded-xl transition min-w-[40px] min-h-[42px] sm:min-w-0 sm:min-h-0 flex items-center justify-center" title="1コマ進む（. キー）" aria-label="1コマ進む">
-                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="7 5 17 12 7 19 7 5"></polygon></svg>
-                </button>
-                <button id="stepFwdBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2.5 sm:p-2 rounded-xl transition min-w-[40px] min-h-[42px] sm:min-w-0 sm:min-h-0 flex items-center justify-center" title="5コマ進む（→キー）" aria-label="5コマ進む">
-                  <i data-lucide="fast-forward" class="w-4 h-4"></i>
-                </button>
-                <button id="resetStartBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2.5 sm:p-2 rounded-xl transition min-w-[42px] min-h-[42px] sm:min-w-0 sm:min-h-0 flex items-center justify-center" title="先頭に戻る" aria-label="先頭に戻る">
-                  <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-                </button>
-                <select id="speedSelect" aria-label="再生速度を選択" title="再生速度を選択" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-mono font-semibold px-2.5 py-2.5 sm:py-2 rounded-xl transition min-h-[42px] sm:min-h-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500">
-                  <option value="1">1.0x</option>
-                  <option value="0.5">0.5x</option>
-                  <option value="0.25">0.25x</option>
-                  <option value="0.1">0.1x</option>
-                </select>
+            <!-- Buttons Row (Structured rows on mobile, single row on md+) -->
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+              <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-1.5">
+                <!-- Mobile Line 1: Play + Reset + Speed -->
+                <div class="flex items-center gap-1.5">
+                  <button id="playPauseBtn" type="button" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold px-3.5 py-2.5 sm:py-2 rounded-xl transition min-w-[92px] min-h-[40px] sm:min-h-0">
+                    <span id="playIconWrap" class="inline-flex items-center"><i data-lucide="play" class="w-4 h-4"></i></span>
+                    <span id="playBtnText">再生</span>
+                  </button>
+                  <button id="resetStartBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2.5 sm:p-2 rounded-xl transition min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 flex items-center justify-center" title="先頭に戻る" aria-label="先頭に戻る">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                  </button>
+                  <select id="speedSelect" aria-label="再生速度を選択" title="再生速度を選択" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-mono font-semibold px-2.5 py-2.5 sm:py-2 rounded-xl transition min-h-[40px] sm:min-h-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="1">1.0x</option>
+                    <option value="0.5">0.5x</option>
+                    <option value="0.25">0.25x</option>
+                    <option value="0.1">0.1x</option>
+                  </select>
+                </div>
+
+                <!-- Mobile Line 2: Symmetric 4-button Frame Stepper -->
+                <div class="grid grid-cols-4 sm:flex items-center gap-1.5">
+                  <button id="stepBackBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2.5 sm:p-2 rounded-xl transition min-h-[40px] sm:min-h-0 flex items-center justify-center" title="5コマ戻る（←キー）" aria-label="5コマ戻る">
+                    <i data-lucide="rewind" class="w-4 h-4"></i>
+                  </button>
+                  <button id="frameBackBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2.5 sm:p-2 rounded-xl transition min-h-[40px] sm:min-h-0 flex items-center justify-center" title="1コマ戻る（, キー）" aria-label="1コマ戻る">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="17 5 7 12 17 19 17 5"></polygon></svg>
+                  </button>
+                  <button id="frameFwdBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2.5 sm:p-2 rounded-xl transition min-h-[40px] sm:min-h-0 flex items-center justify-center" title="1コマ進む（. キー）" aria-label="1コマ進む">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="7 5 17 12 7 19 7 5"></polygon></svg>
+                  </button>
+                  <button id="stepFwdBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2.5 sm:p-2 rounded-xl transition min-h-[40px] sm:min-h-0 flex items-center justify-center" title="5コマ進む（→キー）" aria-label="5コマ進む">
+                    <i data-lucide="fast-forward" class="w-4 h-4"></i>
+                  </button>
+                </div>
               </div>
 
               <!-- Preview View Selector -->
-              <div class="flex items-center bg-slate-800 p-1 rounded-xl text-xs">
-                <button data-view="processed" type="button" class="view-mode-btn px-2.5 py-1 rounded-lg font-medium bg-blue-600 text-white transition">処理後</button>
-                <button data-view="split" type="button" class="view-mode-btn px-2.5 py-1 rounded-lg font-medium text-slate-300 hover:text-white transition">左右比較</button>
-                <button data-view="original" type="button" class="view-mode-btn px-2.5 py-1 rounded-lg font-medium text-slate-300 hover:text-white transition">元映像</button>
+              <div class="grid grid-cols-3 md:flex items-center bg-slate-800 p-1 rounded-xl text-xs w-full md:w-auto">
+                <button data-view="processed" type="button" class="view-mode-btn px-2.5 py-1.5 md:py-1 rounded-lg font-medium bg-blue-600 text-white transition text-center">処理後</button>
+                <button data-view="split" type="button" class="view-mode-btn px-2.5 py-1.5 md:py-1 rounded-lg font-medium text-slate-300 hover:text-white transition text-center">左右比較</button>
+                <button data-view="original" type="button" class="view-mode-btn px-2.5 py-1.5 md:py-1 rounded-lg font-medium text-slate-300 hover:text-white transition text-center">元映像</button>
               </div>
             </div>
 
             <!-- Selected Target Keyframe Control Bar -->
-            <div id="keyframeBar" class="mt-2.5 pt-2.5 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div id="keyframeBar" class="mt-2.5 pt-2.5 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
               <div class="flex items-center gap-2 min-w-0">
                 <span id="kfTargetDot" class="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0"></span>
                 <span id="kfStatusLabel" class="text-slate-300 truncate">選択中: うちの子 1（キーフレーム 1点）</span>
               </div>
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <button id="kfToggleVisibleBtn" type="button" class="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-amber-300 px-2.5 py-1.5 rounded-lg font-medium transition">
-                  <i data-lucide="eye-off" class="w-3.5 h-3.5"></i>
-                  <span id="kfToggleVisibleLabel">ここから非表示（画面外）</span>
+              <div class="grid grid-cols-2 sm:flex items-center gap-1.5 w-full sm:w-auto">
+                <button id="kfToggleVisibleBtn" type="button" class="inline-flex items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-amber-300 px-2.5 py-2 sm:py-1.5 rounded-lg font-medium transition whitespace-nowrap">
+                  <i data-lucide="eye-off" class="w-3.5 h-3.5 shrink-0"></i>
+                  <span id="kfToggleVisibleLabel">ここから非表示</span>
                 </button>
-                <button id="kfDeleteBtn" type="button" class="inline-flex items-center gap-1 bg-slate-800 hover:bg-rose-900/70 text-rose-300 px-2.5 py-1.5 rounded-lg font-medium transition disabled:opacity-40 disabled:cursor-not-allowed">
-                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                  <span>この時刻のキー削除</span>
+                <button id="kfDeleteBtn" type="button" class="inline-flex items-center justify-center gap-1 bg-slate-800 hover:bg-rose-900/70 text-rose-300 px-2.5 py-2 sm:py-1.5 rounded-lg font-medium transition disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5 shrink-0"></i>
+                  <span>キー削除</span>
                 </button>
               </div>
             </div>
@@ -298,8 +315,8 @@
               </h2>
               <p class="text-xs text-slate-500 mt-0.5">先頭から処理を実行し、音声付き動画として端末に保存します（枠線は含まれません）。</p>
             </div>
-            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
-              <select id="qualitySelect" aria-label="書き出し画質" class="text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0 w-full sm:w-auto">
+              <select id="qualitySelect" aria-label="書き出し画質" class="w-full sm:w-auto text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <option value="720">標準 720p（軽量・SNS向け）</option>
                 <option value="1080" selected>高画質 1080p</option>
               </select>
@@ -601,6 +618,9 @@
         exportCancelled: false,
         currentTime: 0,
         duration: DEMO_DURATION,
+        detectedFps: 30,
+        fpsSamples: [],
+        lastVideoMediaTime: -1,
         playbackRate: 1.0,
         videoUrl: null,
         sourceWidth: 854,
@@ -729,6 +749,7 @@
           origFeatures: cloneFeatures(t.origFeatures),
           features: cloneFeatures(t.features),
           lastAppliedKfIndex: -1,
+          trackHistory: (t.trackHistory || []).map(h => ({ ...h })),
           keyframes: t.keyframes.map(k => ({
             t: k.t,
             x: k.x,
@@ -1178,6 +1199,50 @@
         }
         target.frameVisible = isVisible;
         target.lastAppliedKfIndex = -1;
+        // Truncate auto-track history after manual edit so future playback re-tracks cleanly
+        if (!target.trackHistory) target.trackHistory = [];
+        target.trackHistory = target.trackHistory.filter(h => h.t < t - 0.02);
+        target.trackHistory.push({ t, x: target.x, y: target.y, w: target.w, h: target.h, visible: isVisible });
+      }
+
+      function recordTrackHistoryPoint(target, t) {
+        if (!target.trackHistory) target.trackHistory = [];
+        const hist = target.trackHistory;
+        const point = { t, x: target.x, y: target.y, w: target.w, h: target.h, visible: target.frameVisible !== false };
+        if (hist.length === 0 || t > hist[hist.length - 1].t + 0.012) {
+          hist.push(point);
+          if (hist.length > 5000) hist.shift();
+        } else if (Math.abs(t - hist[hist.length - 1].t) <= 0.012) {
+          hist[hist.length - 1] = point;
+        }
+      }
+
+      function lookupTrackHistory(target, t) {
+        const hist = target.trackHistory;
+        if (!hist || hist.length === 0) return null;
+        if (t < hist[0].t - 0.08 || t > hist[hist.length - 1].t + 0.15) return null;
+        if (t <= hist[0].t) return hist[0];
+        if (t >= hist[hist.length - 1].t) return hist[hist.length - 1];
+        // Binary search for surrounding recorded track points
+        let lo = 0, hi = hist.length - 1;
+        while (lo + 1 < hi) {
+          const mid = (lo + hi) >> 1;
+          if (hist[mid].t <= t) lo = mid;
+          else hi = mid;
+        }
+        const a = hist[lo];
+        const b = hist[hi];
+        if (b.t - a.t > 0.35) {
+          return Math.abs(t - a.t) <= Math.abs(b.t - t) ? a : b;
+        }
+        const ratio = (t - a.t) / Math.max(0.0001, b.t - a.t);
+        return {
+          x: a.x + (b.x - a.x) * ratio,
+          y: a.y + (b.y - a.y) * ratio,
+          w: a.w + (b.w - a.w) * ratio,
+          h: a.h + (b.h - a.h) * ratio,
+          visible: a.visible
+        };
       }
 
       function getInterpolatedKeyframe(target, t) {
@@ -1217,9 +1282,27 @@
         return null;
       }
 
-      function applyKeyframeIfSeeked(t) {
+      function applyKeyframeIfSeeked(t, forceKeyframeOnly = false) {
         for (const target of state.targets) {
           const interp = getInterpolatedKeyframe(target, t);
+          // In auto mode, restore exact tracked position from trackHistory when stepping/seeking through already-played frames
+          if (!forceKeyframeOnly && state.trackingMode === 'auto') {
+            const histPos = lookupTrackHistory(target, t);
+            if (histPos) {
+              target.x = histPos.x;
+              target.y = histPos.y;
+              target.w = histPos.w;
+              target.h = histPos.h;
+              target.frameVisible = histPos.visible !== false;
+              if (interp && interp.refKf && interp.refKf.features) {
+                target.origFeatures = cloneFeatures(interp.refKf.features);
+              }
+              target.vx = 0;
+              target.vy = 0;
+              target.lastAppliedKfIndex = interp ? interp.idx : -1;
+              continue;
+            }
+          }
           if (!interp) continue;
           target.x = interp.x;
           target.y = interp.y;
@@ -1324,6 +1407,7 @@
               target.vy = 0;
               target.confidence = 1.0;
               target.lastAppliedKfIndex = i;
+              recordTrackHistoryPoint(target, t);
               snappedToKf = true;
               break;
             }
@@ -1436,6 +1520,7 @@
             target.vx *= 0.2;
             target.vy *= 0.2;
           }
+          recordTrackHistoryPoint(target, t);
         }
       }
 
@@ -1926,14 +2011,54 @@
         state.rafId = requestAnimationFrame(animationLoop);
       }
 
+      function getFrameStepSec() {
+        return 1 / Math.max(15, state.detectedFps || 30);
+      }
+
+      function attachVideoFpsDetector() {
+        if (typeof sourceVideo.requestVideoFrameCallback !== 'function') return;
+        const onFrame = (now, metadata) => {
+          if (state.mode !== 'video') return;
+          if (!sourceVideo.paused && state.playbackRate === 1.0 && metadata && typeof metadata.mediaTime === 'number') {
+            if (state.lastVideoMediaTime >= 0) {
+              const dt = metadata.mediaTime - state.lastVideoMediaTime;
+              if (dt > 0.010 && dt < 0.065) {
+                state.fpsSamples.push(1 / dt);
+                if (state.fpsSamples.length > 15) state.fpsSamples.shift();
+                if (state.fpsSamples.length >= 5) {
+                  const sorted = [...state.fpsSamples].sort((a, b) => a - b);
+                  const median = sorted[Math.floor(sorted.length / 2)];
+                  const standards = [24, 25, 30, 50, 60];
+                  let best = 30;
+                  let minDiff = Infinity;
+                  for (const std of standards) {
+                    const diff = Math.abs(median - std);
+                    if (diff < minDiff) { minDiff = diff; best = std; }
+                  }
+                  state.detectedFps = minDiff < 4 ? best : Math.round(median);
+                }
+              }
+            }
+            state.lastVideoMediaTime = metadata.mediaTime;
+          } else {
+            state.lastVideoMediaTime = -1;
+          }
+          sourceVideo.requestVideoFrameCallback(onFrame);
+        };
+        sourceVideo.requestVideoFrameCallback(onFrame);
+      }
+
       function pausePlayback() {
         state.isPlaying = false;
         if (state.rafId) {
           cancelAnimationFrame(state.rafId);
           state.rafId = null;
         }
-        if (state.mode === 'video' && !sourceVideo.paused) {
-          sourceVideo.pause();
+        if (state.mode === 'video') {
+          if (!sourceVideo.paused) sourceVideo.pause();
+          if (Number.isFinite(sourceVideo.currentTime)) {
+            state.currentTime = sourceVideo.currentTime;
+          }
         }
         updatePlayButtonUI();
         if (!state.isExporting) {
@@ -2004,10 +2129,10 @@
         const isHiddenNow = selected.frameVisible === false;
         kfStatusLabel.textContent = `選択中: ${selected.name}（キーフレーム ${selected.keyframes.length}点${isHiddenNow ? '・現在非表示' : ''}）`;
 
-        kfToggleVisibleLabel.textContent = isHiddenNow ? 'ここから再表示' : 'ここから非表示（画面外）';
+        kfToggleVisibleLabel.textContent = isHiddenNow ? 'ここから再表示' : 'ここから非表示';
         kfToggleVisibleBtn.className = isHiddenNow
-          ? 'inline-flex items-center gap-1 bg-emerald-900/70 hover:bg-emerald-800 text-emerald-200 px-2.5 py-1.5 rounded-lg font-medium transition'
-          : 'inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 text-amber-300 px-2.5 py-1.5 rounded-lg font-medium transition';
+          ? 'inline-flex items-center justify-center gap-1 bg-emerald-900/70 hover:bg-emerald-800 text-emerald-200 px-2.5 py-2 sm:py-1.5 rounded-lg font-medium transition whitespace-nowrap'
+          : 'inline-flex items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-amber-300 px-2.5 py-2 sm:py-1.5 rounded-lg font-medium transition whitespace-nowrap';
 
         const nearIdx = findNearestKeyframeIndex(selected, state.currentTime);
         kfDeleteBtn.disabled = state.isExporting || nearIdx < 0 || selected.keyframes.length <= 1;
@@ -2072,6 +2197,7 @@
           origFeatures: null,
           features: null,
           lastAppliedKfIndex: -1,
+          trackHistory: [],
           keyframes: []
         };
         state.nextTargetNum += 1;
@@ -2337,6 +2463,9 @@
         state.nextTargetNum = 1;
         state.selectedTargetId = null;
         state.detectedFaces = [];
+        state.detectedFps = 30;
+        state.fpsSamples = [];
+        state.lastVideoMediaTime = -1;
         state.sourceWidth = 854;
         state.sourceHeight = 480;
 
@@ -2391,6 +2520,10 @@
           state.nextTargetNum = 1;
           state.selectedTargetId = null;
           state.detectedFaces = [];
+          state.detectedFps = 30;
+          state.fpsSamples = [];
+          state.lastVideoMediaTime = -1;
+          attachVideoFpsDetector();
 
           seekSlider.max = String(state.duration);
           seekSlider.value = '0';
@@ -2497,7 +2630,8 @@
         state.currentTime = 0;
         state.lastTrackTime = -1;
         state.prevShakeGray = null;
-        applyKeyframeIfSeeked(0);
+        state.targets.forEach(t => { t.trackHistory = []; });
+        applyKeyframeIfSeeked(0, true);
 
         if (state.mode === 'video') {
           sourceVideo.currentTime = 0;
@@ -2675,32 +2809,17 @@
         seekTo(parseFloat(evt.target.value));
       });
 
-      const FRAME_STEP_SEC = 1 / 30;
-      const MULTI_FRAME_STEP_SEC = FRAME_STEP_SEC * 5;
-
-      stepBackBtn.addEventListener('click', () => {
+      function stepFrames(deltaFrames) {
         if (state.isExporting) return;
         pausePlayback();
-        seekTo(state.currentTime - MULTI_FRAME_STEP_SEC);
-      });
+        const baseT = state.mode === 'video' ? sourceVideo.currentTime : state.currentTime;
+        seekTo(baseT + deltaFrames * getFrameStepSec());
+      }
 
-      stepFwdBtn.addEventListener('click', () => {
-        if (state.isExporting) return;
-        pausePlayback();
-        seekTo(state.currentTime + MULTI_FRAME_STEP_SEC);
-      });
-
-      frameBackBtn.addEventListener('click', () => {
-        if (state.isExporting) return;
-        pausePlayback();
-        seekTo(state.currentTime - FRAME_STEP_SEC);
-      });
-
-      frameFwdBtn.addEventListener('click', () => {
-        if (state.isExporting) return;
-        pausePlayback();
-        seekTo(state.currentTime + FRAME_STEP_SEC);
-      });
+      stepBackBtn.addEventListener('click', () => stepFrames(-5));
+      stepFwdBtn.addEventListener('click', () => stepFrames(5));
+      frameBackBtn.addEventListener('click', () => stepFrames(-1));
+      frameFwdBtn.addEventListener('click', () => stepFrames(1));
 
       resetStartBtn.addEventListener('click', () => {
         if (state.isExporting) return;
@@ -2721,7 +2840,7 @@
           state.viewMode = btn.dataset.view;
           viewModeBtns.forEach(b => {
             const active = b.dataset.view === state.viewMode;
-            b.className = `view-mode-btn px-2.5 py-1 rounded-lg font-medium transition ${
+            b.className = `view-mode-btn px-2.5 py-1.5 md:py-1 rounded-lg font-medium transition text-center ${
               active ? 'bg-blue-600 text-white' : 'text-slate-300 hover:text-white'
             }`;
           });
@@ -2851,20 +2970,16 @@
           else startPlayback();
         } else if (evt.key === 'ArrowLeft') {
           evt.preventDefault();
-          pausePlayback();
-          seekTo(state.currentTime - MULTI_FRAME_STEP_SEC);
+          stepFrames(-5);
         } else if (evt.key === 'ArrowRight') {
           evt.preventDefault();
-          pausePlayback();
-          seekTo(state.currentTime + MULTI_FRAME_STEP_SEC);
+          stepFrames(5);
         } else if (evt.key === ',') {
           evt.preventDefault();
-          pausePlayback();
-          seekTo(state.currentTime - FRAME_STEP_SEC);
+          stepFrames(-1);
         } else if (evt.key === '.') {
           evt.preventDefault();
-          pausePlayback();
-          seekTo(state.currentTime + FRAME_STEP_SEC);
+          stepFrames(1);
         } else if (evt.key === 'Delete' || evt.key === 'Backspace') {
           if (state.selectedTargetId) {
             evt.preventDefault();
