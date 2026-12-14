@@ -1,0 +1,2219 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>うちの子クリア — 動画プライバシーモザイク</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #stageCanvas {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    input[type="range"] {
+      accent-color: #2563eb;
+    }
+    .glass-badge {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+    /* Custom scrollbar for compact panels */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="shield-check" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate leading-tight">うちの子クリア</h1>
+          <p class="text-[11px] text-slate-500 truncate leading-tight">ブラウザ完結・自動追従プライバシーモザイク</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="hidden md:inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+          <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+          端末内処理（外部送信なし）
+        </span>
+        <button id="helpBtn" type="button" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition">
+          <i data-lucide="help-circle" class="w-4 h-4"></i>
+          <span>使い方</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-5">
+
+    <!-- Step Indicator / Quick Actions Bar -->
+    <div class="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 mb-4 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <label for="videoFileInput" class="cursor-pointer inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            <span>動画ファイルを選択</span>
+          </label>
+          <input id="videoFileInput" type="file" accept="video/*" class="hidden" />
+
+          <button id="loadDemoBtn" type="button" class="inline-flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium px-3.5 py-2.5 rounded-xl transition">
+            <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+            <span>デモ動画で試す</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs text-slate-600 bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0" id="statusDot"></span>
+          <span id="statusText" class="truncate">デモ動画を読み込み済み：再生で追従を確認できます</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2-Column Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+      <!-- Left: Video Stage & Timeline (8 cols) -->
+      <section class="lg:col-span-8 flex flex-col gap-3">
+        <div class="bg-slate-900 rounded-2xl overflow-hidden shadow-md border border-slate-800 relative">
+          <!-- Top Overlay Badges -->
+          <div class="absolute top-2.5 left-2.5 right-2.5 z-10 flex items-center justify-between gap-2 pointer-events-none">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span id="sourceBadge" class="glass-badge text-white text-[11px] font-medium px-2.5 py-1 rounded-full">
+                デモ動画（公園・手振れあり）
+              </span>
+              <span id="shakeBadge" class="glass-badge text-sky-300 text-[11px] font-medium px-2.5 py-1 rounded-full hidden">
+                手振れ補正: 0px
+              </span>
+              <span id="aiBadge" class="glass-badge text-violet-200 text-[11px] font-medium px-2.5 py-1 rounded-full hidden">
+                AI顔検出: 待機中
+              </span>
+            </div>
+            <div class="pointer-events-auto flex items-center gap-1">
+              <button id="toggleOverlayBtn" type="button" class="glass-badge text-white hover:bg-slate-800/90 text-[11px] font-medium px-2.5 py-1 rounded-full transition flex items-center gap-1" title="追従枠の表示切替">
+                <i data-lucide="scan" class="w-3.5 h-3.5"></i>
+                <span id="overlayBtnLabel">枠: 表示</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Canvas Stage -->
+          <div id="canvasWrapper" class="relative w-full aspect-video bg-slate-950 flex items-center justify-center overflow-hidden">
+            <canvas id="stageCanvas" width="854" height="480" class="max-w-full max-h-full w-full h-full object-contain cursor-crosshair"></canvas>
+            <!-- Hidden real video element -->
+            <video id="sourceVideo" playsinline muted crossorigin="anonymous" class="hidden"></video>
+          </div>
+
+          <!-- Playback & Timeline Controls -->
+          <div class="bg-slate-900 text-white px-3 sm:px-4 py-3 border-t border-slate-800">
+            <!-- Timeline Scrubber -->
+            <div class="flex items-center gap-2.5 mb-2.5">
+              <span id="currentTimeLabel" class="text-xs font-mono text-slate-300 w-11 shrink-0">0:00</span>
+              <div class="relative flex-1 flex items-center">
+                <input id="seekSlider" type="range" min="0" max="100" step="0.05" value="0" class="w-full h-2 rounded-lg cursor-pointer" aria-label="再生位置" />
+              </div>
+              <span id="durationLabel" class="text-xs font-mono text-slate-400 w-11 text-right shrink-0">0:12</span>
+            </div>
+
+            <!-- Buttons Row -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <button id="playPauseBtn" type="button" class="inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl transition min-w-[96px]">
+                  <span id="playIconWrap" class="inline-flex items-center"><i data-lucide="play" class="w-4 h-4"></i></span>
+                  <span id="playBtnText">再生</span>
+                </button>
+                <button id="stepBackBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2 rounded-xl transition" title="0.5秒戻る" aria-label="0.5秒戻る">
+                  <i data-lucide="rewind" class="w-4 h-4"></i>
+                </button>
+                <button id="stepFwdBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2 rounded-xl transition" title="0.5秒進む" aria-label="0.5秒進む">
+                  <i data-lucide="fast-forward" class="w-4 h-4"></i>
+                </button>
+                <button id="resetStartBtn" type="button" class="bg-slate-800 hover:bg-slate-700 text-slate-200 p-2 rounded-xl transition" title="先頭に戻る" aria-label="先頭に戻る">
+                  <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+              <!-- Preview View Selector -->
+              <div class="flex items-center bg-slate-800 p-1 rounded-xl text-xs">
+                <button data-view="processed" type="button" class="view-mode-btn px-2.5 py-1 rounded-lg font-medium bg-blue-600 text-white transition">処理後</button>
+                <button data-view="split" type="button" class="view-mode-btn px-2.5 py-1 rounded-lg font-medium text-slate-300 hover:text-white transition">左右比較</button>
+                <button data-view="original" type="button" class="view-mode-btn px-2.5 py-1 rounded-lg font-medium text-slate-300 hover:text-white transition">元映像</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hint Bar under Canvas -->
+        <div class="bg-blue-50 border border-blue-200 text-blue-900 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm flex items-start gap-2.5">
+          <i data-lucide="hand" class="w-4 h-4 text-blue-600 shrink-0 mt-0.5"></i>
+          <p class="leading-relaxed">
+            <strong>操作ヒント：</strong>映像上で<strong>ドラッグして枠を描く</strong>と「うちの子（保護対象）」を追加できます。追従がズレた場面は、枠を直接ドラッグして位置を直すとその時点から再追従します。
+          </p>
+        </div>
+
+        <!-- Export Card -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                <i data-lucide="download" class="w-4 h-4 text-blue-600"></i>
+                モザイク処理済み動画を書き出す
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">先頭から自動追従・モザイク処理を実行し、音声付き動画として端末に保存します（枠線は含まれません）。</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button id="exportBtn" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition">
+                <i data-lucide="film" class="w-4 h-4"></i>
+                <span>動画を書き出す</span>
+              </button>
+              <button id="cancelExportBtn" type="button" class="hidden inline-flex items-center justify-center gap-1.5 bg-rose-100 hover:bg-rose-200 text-rose-700 text-sm font-semibold px-3.5 py-2.5 rounded-xl transition">
+                <span>中止</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Export Progress -->
+          <div id="exportProgressBox" class="hidden mt-3 pt-3 border-t border-slate-100">
+            <div class="flex items-center justify-between text-xs font-medium text-slate-700 mb-1.5">
+              <span id="exportProgressLabel">書き出し処理中...</span>
+              <span id="exportProgressPct" class="font-mono">0%</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div id="exportProgressBar" class="h-full bg-emerald-500 transition-all duration-150" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Controls Panel (4 cols) -->
+      <aside class="lg:col-span-4 flex flex-col gap-3">
+
+        <!-- Protected Targets Card -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="users" class="w-4 h-4 text-blue-600"></i>
+              保護対象（モザイク除外）
+            </h2>
+            <button id="clearTargetsBtn" type="button" class="text-xs text-slate-500 hover:text-rose-600 font-medium transition">
+              すべて解除
+            </button>
+          </div>
+          <p class="text-xs text-slate-500 mb-3">きょうだいなど複数人の登録に対応しています。映像をドラッグして追加してください。</p>
+
+          <div id="targetList" class="space-y-2 max-h-56 overflow-y-auto pr-0.5">
+            <!-- Dynamic target items -->
+          </div>
+        </div>
+
+        <!-- Mosaic Mode & Tracking Settings -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-4">
+          <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+            <i data-lucide="sliders" class="w-4 h-4 text-blue-600"></i>
+            モザイク・追従設定
+          </h2>
+
+          <!-- Mosaic Scope Mode -->
+          <div>
+            <label for="mosaicModeSelect" class="block text-xs font-semibold text-slate-700 mb-1.5">モザイク対象モード</label>
+            <select id="mosaicModeSelect" class="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="all-except-child">うちの子以外すべてモザイク（確実・推奨）</option>
+              <option value="ai-faces-only">AI顔検出（うちの子以外の顔のみモザイク）</option>
+            </select>
+            <p id="modeDescription" class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+              保護対象以外の背景・周囲の人物をまるごと隠すため、後ろ姿や遠くの人が映っても漏れなく保護できます。
+            </p>
+          </div>
+
+          <!-- Mosaic Style -->
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="effectTypeSelect" class="block text-xs font-semibold text-slate-700 mb-1.5">隠すスタイル</label>
+              <select id="effectTypeSelect" class="w-full text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="pixel">モザイク（四角）</option>
+                <option value="blur">ぼかし（すりガラス）</option>
+              </select>
+            </div>
+            <div>
+              <label for="maskShapeSelect" class="block text-xs font-semibold text-slate-700 mb-1.5">クリア枠の形</label>
+              <select id="maskShapeSelect" class="w-full text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="ellipse">楕円（自然）</option>
+                <option value="rounded">角丸四角</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Mosaic Strength -->
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1">
+              <label for="strengthSlider" class="font-semibold text-slate-700">モザイクの強さ</label>
+              <span id="strengthValue" class="font-mono text-slate-600">18</span>
+            </div>
+            <input id="strengthSlider" type="range" min="6" max="40" step="2" value="18" class="w-full" />
+          </div>
+
+          <!-- Clear Area Margin -->
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1">
+              <label for="marginSlider" class="font-semibold text-slate-700">クリア領域の余白</label>
+              <span id="marginValue" class="font-mono text-slate-600">115%</span>
+            </div>
+            <input id="marginSlider" type="range" min="85" max="165" step="5" value="115" class="w-full" />
+          </div>
+
+          <!-- Tracking Toggles -->
+          <div class="pt-2 border-t border-slate-100 space-y-2.5">
+            <label class="flex items-center justify-between gap-2 cursor-pointer">
+              <div>
+                <span class="block text-xs font-semibold text-slate-700">手振れ補正＋自動追従</span>
+                <span class="block text-[11px] text-slate-500">カメラの揺れと子供の移動を自動追跡</span>
+              </div>
+              <input id="trackingToggle" type="checkbox" checked class="w-5 h-5 rounded accent-blue-600" />
+            </label>
+
+            <label class="flex items-center justify-between gap-2 cursor-pointer">
+              <div>
+                <span class="block text-xs font-semibold text-slate-700">境界フェザー（なじませ）</span>
+                <span class="block text-[11px] text-slate-500">クリア枠のフチを滑らかにぼかす</span>
+              </div>
+              <input id="featherToggle" type="checkbox" checked class="w-5 h-5 rounded accent-blue-600" />
+            </label>
+          </div>
+        </div>
+
+      </aside>
+    </div>
+  </main>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-[90%] max-w-md"></div>
+
+  <!-- Help Modal -->
+  <div id="helpModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 p-4 backdrop-blur-sm">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl border border-slate-200 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="book-open" class="w-4 h-4 text-blue-600"></i>
+          うちの子クリアの使い方
+        </h3>
+        <button id="closeHelpBtn" type="button" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <ol class="mt-3 space-y-3 text-sm text-slate-700 list-decimal list-inside">
+        <li><strong>動画を選ぶ</strong>：「動画ファイルを選択」からスマホやカメラの動画（MP4/MOV/WebM）を読み込みます。すべての処理はブラウザ内で行われ、動画が外部へ送信されることはありません。</li>
+        <li><strong>うちの子を囲む</strong>：映像上で自分の子供をドラッグして枠で囲みます。きょうだいがいる場合は複数人追加できます。</li>
+        <li><strong>再生して追従を確認</strong>：「再生」を押すと、手振れ補正と色・見た目マッチングで子供の動きに自動追従します。人混みで大きく隠れるなどしてズレた場合は、その場面で枠をドラッグして直せば即座に記憶を更新します。</li>
+        <li><strong>モザイク形式を選ぶ</strong>：「うちの子以外すべてモザイク」は後ろ姿や遠くの人も確実に隠せるためSNS共有に最適です。「AI顔検出」は周囲の顔だけを自動で検出してモザイクをかけます。</li>
+        <li><strong>動画を書き出す</strong>：「動画を書き出す」を押すと、先頭から処理済み動画を生成して端末にダウンロードします。</li>
+      </ol>
+      <div class="mt-4 pt-3 border-t border-slate-100 flex justify-end">
+        <button id="closeHelpBottomBtn" type="button" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2 rounded-xl transition">
+          閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ==========================================
+      // DOM References
+      // ==========================================
+      const stageCanvas = document.getElementById('stageCanvas');
+      const stageCtx = stageCanvas.getContext('2d', { willReadFrequently: true });
+      const sourceVideo = document.getElementById('sourceVideo');
+
+      const videoFileInput = document.getElementById('videoFileInput');
+      const loadDemoBtn = document.getElementById('loadDemoBtn');
+      const playPauseBtn = document.getElementById('playPauseBtn');
+      const playIconWrap = document.getElementById('playIconWrap');
+      const playBtnText = document.getElementById('playBtnText');
+      const stepBackBtn = document.getElementById('stepBackBtn');
+      const stepFwdBtn = document.getElementById('stepFwdBtn');
+      const resetStartBtn = document.getElementById('resetStartBtn');
+      const seekSlider = document.getElementById('seekSlider');
+      const currentTimeLabel = document.getElementById('currentTimeLabel');
+      const durationLabel = document.getElementById('durationLabel');
+
+      const sourceBadge = document.getElementById('sourceBadge');
+      const shakeBadge = document.getElementById('shakeBadge');
+      const aiBadge = document.getElementById('aiBadge');
+      const toggleOverlayBtn = document.getElementById('toggleOverlayBtn');
+      const overlayBtnLabel = document.getElementById('overlayBtnLabel');
+
+      const statusDot = document.getElementById('statusDot');
+      const statusText = document.getElementById('statusText');
+
+      const targetListEl = document.getElementById('targetList');
+      const clearTargetsBtn = document.getElementById('clearTargetsBtn');
+
+      const mosaicModeSelect = document.getElementById('mosaicModeSelect');
+      const modeDescription = document.getElementById('modeDescription');
+      const effectTypeSelect = document.getElementById('effectTypeSelect');
+      const maskShapeSelect = document.getElementById('maskShapeSelect');
+      const strengthSlider = document.getElementById('strengthSlider');
+      const strengthValue = document.getElementById('strengthValue');
+      const marginSlider = document.getElementById('marginSlider');
+      const marginValue = document.getElementById('marginValue');
+      const trackingToggle = document.getElementById('trackingToggle');
+      const featherToggle = document.getElementById('featherToggle');
+
+      const exportBtn = document.getElementById('exportBtn');
+      const cancelExportBtn = document.getElementById('cancelExportBtn');
+      const exportProgressBox = document.getElementById('exportProgressBox');
+      const exportProgressLabel = document.getElementById('exportProgressLabel');
+      const exportProgressPct = document.getElementById('exportProgressPct');
+      const exportProgressBar = document.getElementById('exportProgressBar');
+
+      const helpBtn = document.getElementById('helpBtn');
+      const helpModal = document.getElementById('helpModal');
+      const closeHelpBtn = document.getElementById('closeHelpBtn');
+      const closeHelpBottomBtn = document.getElementById('closeHelpBottomBtn');
+      const toastContainer = document.getElementById('toastContainer');
+      const viewModeBtns = Array.from(document.querySelectorAll('.view-mode-btn'));
+
+      // ==========================================
+      // Offscreen Canvases (Processing & Compositing)
+      // ==========================================
+      const rawCanvas = document.createElement('canvas');
+      const rawCtx = rawCanvas.getContext('2d', { willReadFrequently: true });
+
+      const mosaicCanvas = document.createElement('canvas');
+      const mosaicCtx = mosaicCanvas.getContext('2d');
+
+      const smallCanvas = document.createElement('canvas');
+      const smallCtx = smallCanvas.getContext('2d');
+
+      const maskLayerCanvas = document.createElement('canvas');
+      const maskLayerCtx = maskLayerCanvas.getContext('2d');
+
+      const workCanvas = document.createElement('canvas');
+      const workCtx = workCanvas.getContext('2d', { willReadFrequently: true });
+      const WORK_W = 320;
+      let WORK_H = 180;
+
+      // Global motion (camera shake) estimation buffer
+      const SHAKE_W = 64;
+      const SHAKE_H = 36;
+      const shakeCanvas = document.createElement('canvas');
+      shakeCanvas.width = SHAKE_W;
+      shakeCanvas.height = SHAKE_H;
+      const shakeCtx = shakeCanvas.getContext('2d', { willReadFrequently: true });
+
+      // ==========================================
+      // App State
+      // ==========================================
+      const TARGET_COLORS = ['#3b82f6', '#ec4899', '#10b981', '#f59e0b', '#8b5cf6'];
+      const DEMO_DURATION = 12.0; // seconds
+
+      const state = {
+        mode: 'demo', // 'demo' | 'video'
+        isPlaying: false,
+        isExporting: false,
+        exportCancelled: false,
+        currentTime: 0,
+        duration: DEMO_DURATION,
+        videoUrl: null,
+        width: 854,
+        height: 480,
+
+        // Visual & Mosaic Settings
+        mosaicMode: 'all-except-child', // 'all-except-child' | 'ai-faces-only'
+        effectType: 'pixel', // 'pixel' | 'blur'
+        maskShape: 'ellipse', // 'ellipse' | 'rounded'
+        strength: 18,
+        marginScale: 1.15,
+        trackingEnabled: true,
+        featherEnabled: true,
+        showOverlay: true,
+        viewMode: 'processed', // 'processed' | 'split' | 'original'
+
+        // Targets (protected children)
+        targets: [],
+        nextTargetNum: 1,
+        selectedTargetId: null,
+
+        // Tracker internals
+        prevShakeGray: null,
+        lastTrackTime: -1,
+        lastGlobalDx: 0,
+        lastGlobalDy: 0,
+
+        // AI Face Detector
+        faceDetector: null,
+        aiLoading: false,
+        aiReady: false,
+        aiFailed: false,
+        detectedFaces: [],
+        lastAiDetectMs: 0,
+
+        // Pointer interaction
+        dragMode: null, // 'create' | 'move' | 'resize'
+        dragTargetId: null,
+        dragStart: null,
+        dragBoxStart: null,
+        draftBox: null,
+
+        // Audio node reuse for real video export
+        audioCtx: null,
+        audioSourceNode: null,
+        audioDestNode: null,
+
+        rafId: null,
+        lastPerfTime: 0
+      };
+
+      // ==========================================
+      // Utility Functions
+      // ==========================================
+      function showToast(message, type = 'info') {
+        const toast = document.createElement('div');
+        const bg = type === 'error'
+          ? 'bg-rose-600 text-white'
+          : type === 'success'
+          ? 'bg-emerald-600 text-white'
+          : 'bg-slate-900 text-white';
+        toast.className = `${bg} text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg transition-all duration-300 opacity-0 translate-y-2`;
+        toast.textContent = message;
+        toastContainer.appendChild(toast);
+        requestAnimationFrame(() => {
+          toast.classList.remove('opacity-0', 'translate-y-2');
+        });
+        setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }, 3000);
+      }
+
+      function setStatus(text, colorClass = 'bg-emerald-500') {
+        statusText.textContent = text;
+        statusDot.className = `w-2 h-2 rounded-full shrink-0 ${colorClass}`;
+      }
+
+      function formatTime(sec) {
+        if (!Number.isFinite(sec) || sec < 0) sec = 0;
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return `${m}:${String(s).padStart(2, '0')}`;
+      }
+
+      function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+      }
+
+      function resizeProcessingBuffers(w, h) {
+        state.width = w;
+        state.height = h;
+        stageCanvas.width = w;
+        stageCanvas.height = h;
+        rawCanvas.width = w;
+        rawCanvas.height = h;
+        mosaicCanvas.width = w;
+        mosaicCanvas.height = h;
+        maskLayerCanvas.width = w;
+        maskLayerCanvas.height = h;
+
+        WORK_H = Math.max(90, Math.round((WORK_W * h) / w));
+        workCanvas.width = WORK_W;
+        workCanvas.height = WORK_H;
+        state.prevShakeGray = null;
+      }
+
+      // ==========================================
+      // Synthetic Demo Scene (Park + Moving Kids + Camera Shake)
+      // ==========================================
+      function getDemoChildPosition(t) {
+        // Main child (red shirt, yellow hat) running in a figure-8 arc in park
+        const cx = 0.22 + 0.52 * (0.5 + 0.5 * Math.sin(t * 0.65 - 0.15));
+        const cy = 0.56 + 0.08 * Math.sin(t * 1.4);
+        const scale = 0.92 + 0.14 * Math.sin(t * 0.5);
+        return { cx, cy, scale };
+      }
+
+      function getDemoCameraShake(t) {
+        // Realistic handheld smartphone shake
+        const sx = Math.sin(t * 3.7) * 14 + Math.cos(t * 7.3) * 5;
+        const sy = Math.cos(t * 2.9) * 10 + Math.sin(t * 6.1) * 4;
+        return { sx, sy };
+      }
+
+      function drawCartoonPerson(ctx, x, y, scale, cfg) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+
+        // Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.16)';
+        ctx.beginPath();
+        ctx.ellipse(0, 68, 26, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Legs (animated walk)
+        const swing = Math.sin(cfg.phase) * 10;
+        ctx.strokeStyle = cfg.pantsColor;
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-8, 30);
+        ctx.lineTo(-10 + swing, 64);
+        ctx.moveTo(8, 30);
+        ctx.lineTo(10 - swing, 64);
+        ctx.stroke();
+
+        // Torso
+        ctx.fillStyle = cfg.shirtColor;
+        ctx.beginPath();
+        ctx.roundRect(-20, -8, 40, 44, 12);
+        ctx.fill();
+
+        // Arms
+        ctx.strokeStyle = cfg.shirtColor;
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(-18, 2);
+        ctx.lineTo(-28 - swing * 0.6, 24);
+        ctx.moveTo(18, 2);
+        ctx.lineTo(28 + swing * 0.6, 24);
+        ctx.stroke();
+
+        // Head
+        ctx.fillStyle = '#fde2c8';
+        ctx.beginPath();
+        ctx.arc(0, -28, 20, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Hair or Hat
+        if (cfg.hatColor) {
+          ctx.fillStyle = cfg.hatColor;
+          ctx.beginPath();
+          ctx.arc(0, -33, 21, Math.PI, Math.PI * 2);
+          ctx.fill();
+          ctx.fillRect(-24, -35, 48, 6);
+        } else {
+          ctx.fillStyle = cfg.hairColor || '#27272a';
+          ctx.beginPath();
+          ctx.arc(0, -32, 20.5, Math.PI * 0.95, Math.PI * 2.05);
+          ctx.fill();
+        }
+
+        // Face features (eyes, cheeks, smile)
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(-6, -27, 2.3, 0, Math.PI * 2);
+        ctx.arc(6, -27, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(244, 114, 182, 0.45)';
+        ctx.beginPath();
+        ctx.arc(-11, -22, 3.2, 0, Math.PI * 2);
+        ctx.arc(11, -22, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#991b1b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, -22, 5, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+
+        // Label badge on shirt for demo clarity
+        if (cfg.tag) {
+          ctx.fillStyle = 'rgba(255,255,255,0.92)';
+          ctx.beginPath();
+          ctx.roundRect(-24, 5, 48, 17, 6);
+          ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 10px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(cfg.tag, 0, 14);
+        }
+
+        ctx.restore();
+      }
+
+      function renderDemoFrame(ctx, w, h, t) {
+        const { sx, sy } = getDemoCameraShake(t);
+        ctx.save();
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillRect(0, 0, w, h);
+
+        // Apply camera shake offset
+        ctx.translate(sx, sy);
+
+        // Sky gradient
+        const sky = ctx.createLinearGradient(0, -40, 0, h * 0.58);
+        sky.addColorStop(0, '#7dd3fc');
+        sky.addColorStop(1, '#e0f2fe');
+        ctx.fillStyle = sky;
+        ctx.fillRect(-40, -40, w + 80, h * 0.62);
+
+        // Clouds
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        const cloudShift = (t * 8) % (w + 160);
+        for (let i = 0; i < 3; i++) {
+          const cx = ((i * 310 + cloudShift) % (w + 160)) - 80;
+          const cy = 65 + (i % 2) * 35;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+          ctx.arc(cx + 24, cy - 8, 30, 0, Math.PI * 2);
+          ctx.arc(cx + 52, cy, 24, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Park Grass & Path
+        ctx.fillStyle = '#86efac';
+        ctx.fillRect(-40, h * 0.48, w + 80, h * 0.6);
+
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath();
+        ctx.moveTo(-40, h * 0.66);
+        ctx.quadraticCurveTo(w * 0.5, h * 0.56, w + 40, h * 0.70);
+        ctx.lineTo(w + 40, h * 0.90);
+        ctx.quadraticCurveTo(w * 0.5, h * 0.78, -40, h * 0.88);
+        ctx.closePath();
+        ctx.fill();
+
+        // Park trees in background
+        const treeXs = [90, 260, 560, 740];
+        for (const tx of treeXs) {
+          ctx.fillStyle = '#92400e';
+          ctx.fillRect(tx - 8, h * 0.34, 16, 74);
+          ctx.fillStyle = '#22c55e';
+          ctx.beginPath();
+          ctx.arc(tx, h * 0.32, 38, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#4ade80';
+          ctx.beginPath();
+          ctx.arc(tx - 12, h * 0.28, 22, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Other people in park (to be mosaicked)
+        const other1X = w * (0.16 + 0.08 * Math.sin(t * 0.55));
+        const other1Y = h * 0.54;
+        drawCartoonPerson(ctx, other1X, other1Y, 0.95, {
+          shirtColor: '#64748b',
+          pantsColor: '#334155',
+          hairColor: '#1e293b',
+          phase: t * 5.2,
+          tag: '他の人A'
+        });
+
+        const other2X = w * (0.82 - 0.16 * Math.sin(t * 0.45));
+        const other2Y = h * 0.53;
+        drawCartoonPerson(ctx, other2X, other2Y, 1.05, {
+          shirtColor: '#7c3aed',
+          pantsColor: '#1e293b',
+          hairColor: '#451a03',
+          phase: t * 4.5 + 1,
+          tag: '他の人B'
+        });
+
+        const other3X = w * (0.64 + 0.18 * Math.sin(t * 0.5 + 0.3));
+        const other3Y = h * 0.47;
+        drawCartoonPerson(ctx, other3X, other3Y, 0.78, {
+          shirtColor: '#0284c7',
+          pantsColor: '#1e3a8a',
+          hairColor: '#3f3f46',
+          phase: t * 6.0,
+          tag: '他の子C'
+        });
+
+        // User's child (bright red shirt + yellow cap)
+        const child = getDemoChildPosition(t);
+        drawCartoonPerson(ctx, child.cx * w, child.cy * h, child.scale, {
+          shirtColor: '#ef4444',
+          pantsColor: '#1d4ed8',
+          hatColor: '#facc15',
+          phase: t * 7.8,
+          tag: 'うちの子'
+        });
+
+        ctx.restore();
+      }
+
+      // ==========================================
+      // Visual Tracking Engine (Global Shake + NCC Template + HSV Color Histogram)
+      // ==========================================
+      function captureShakeGray(srcCanvas) {
+        shakeCtx.drawImage(srcCanvas, 0, 0, SHAKE_W, SHAKE_H);
+        const data = shakeCtx.getImageData(0, 0, SHAKE_W, SHAKE_H).data;
+        const gray = new Uint8Array(SHAKE_W * SHAKE_H);
+        for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+          gray[j] = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
+        }
+        return gray;
+      }
+
+      function estimateGlobalShake(prevGray, currGray) {
+        if (!prevGray || !currGray) return { dx: 0, dy: 0 };
+        const maxShift = 6;
+        const margin = 8;
+        let bestDx = 0;
+        let bestDy = 0;
+        let bestSad = Infinity;
+
+        // Coarse search (step 2)
+        for (let dy = -maxShift; dy <= maxShift; dy += 2) {
+          for (let dx = -maxShift; dx <= maxShift; dx += 2) {
+            let sad = 0;
+            for (let y = margin; y < SHAKE_H - margin; y += 2) {
+              const row1 = y * SHAKE_W;
+              const row2 = (y + dy) * SHAKE_W;
+              for (let x = margin; x < SHAKE_W - margin; x += 2) {
+                sad += Math.abs(prevGray[row1 + x] - currGray[row2 + x + dx]);
+              }
+            }
+            if (sad < bestSad) {
+              bestSad = sad;
+              bestDx = dx;
+              bestDy = dy;
+            }
+          }
+        }
+
+        // Fine refinement (+/- 1)
+        const cDx = bestDx;
+        const cDy = bestDy;
+        for (let dy = cDy - 1; dy <= cDy + 1; dy++) {
+          for (let dx = cDx - 1; dx <= cDx + 1; dx++) {
+            if (Math.abs(dx) > maxShift || Math.abs(dy) > maxShift) continue;
+            let sad = 0;
+            for (let y = margin; y < SHAKE_H - margin; y += 2) {
+              const row1 = y * SHAKE_W;
+              const row2 = (y + dy) * SHAKE_W;
+              for (let x = margin; x < SHAKE_W - margin; x += 2) {
+                sad += Math.abs(prevGray[row1 + x] - currGray[row2 + x + dx]);
+              }
+            }
+            if (sad < bestSad) {
+              bestSad = sad;
+              bestDx = dx;
+              bestDy = dy;
+            }
+          }
+        }
+
+        return {
+          dx: bestDx / SHAKE_W,
+          dy: bestDy / SHAKE_H
+        };
+      }
+
+      function extractPatchFeatures(imgData, imgW, imgH, normBox) {
+        const bx = clamp(Math.floor(normBox.x * imgW), 0, imgW - 2);
+        const by = clamp(Math.floor(normBox.y * imgH), 0, imgH - 2);
+        const bw = clamp(Math.floor(normBox.w * imgW), 4, imgW - bx);
+        const bh = clamp(Math.floor(normBox.h * imgH), 4, imgH - by);
+
+        const PATCH = 16;
+        const patch = new Float32Array(PATCH * PATCH);
+        const hist = new Float32Array(24); // 16 hue bins + 8 luminance bins
+        const data = imgData.data;
+
+        let mean = 0;
+        let histSum = 0;
+
+        for (let py = 0; py < PATCH; py++) {
+          const sy = clamp(by + Math.floor((py + 0.5) * bh / PATCH), 0, imgH - 1);
+          for (let px = 0; px < PATCH; px++) {
+            const sx = clamp(bx + Math.floor((px + 0.5) * bw / PATCH), 0, imgW - 1);
+            const idx = (sy * imgW + sx) * 4;
+            const r = data[idx];
+            const g = data[idx + 1];
+            const b = data[idx + 2];
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            patch[py * PATCH + px] = lum;
+            mean += lum;
+
+            // Color histogram contribution
+            const maxC = Math.max(r, g, b);
+            const minC = Math.min(r, g, b);
+            const delta = maxC - minC;
+            if (delta > 28 && maxC > 35) {
+              let h = 0;
+              if (maxC === r) h = ((g - b) / delta) % 6;
+              else if (maxC === g) h = (b - r) / delta + 2;
+              else h = (r - g) / delta + 4;
+              if (h < 0) h += 6;
+              const hBin = Math.min(15, Math.floor((h / 6) * 16));
+              hist[hBin] += 1.2;
+              histSum += 1.2;
+            } else {
+              const lBin = 16 + Math.min(7, Math.floor((lum / 256) * 8));
+              hist[lBin] += 0.7;
+              histSum += 0.7;
+            }
+          }
+        }
+
+        mean /= (PATCH * PATCH);
+        let normSq = 0;
+        for (let i = 0; i < patch.length; i++) {
+          patch[i] -= mean;
+          normSq += patch[i] * patch[i];
+        }
+        const invNorm = normSq > 1e-4 ? 1 / Math.sqrt(normSq) : 0;
+        for (let i = 0; i < patch.length; i++) {
+          patch[i] *= invNorm;
+        }
+        if (histSum > 0) {
+          for (let i = 0; i < hist.length; i++) hist[i] /= histSum;
+        }
+
+        return { patch, hist };
+      }
+
+      function compareFeatures(f1, f2) {
+        // NCC dot product (-1..1 -> mapped to 0..1)
+        let dot = 0;
+        for (let i = 0; i < f1.patch.length; i++) {
+          dot += f1.patch[i] * f2.patch[i];
+        }
+        const nccScore = (dot + 1) * 0.5;
+
+        // Bhattacharyya coefficient for color histogram (0..1)
+        let bhat = 0;
+        for (let i = 0; i < f1.hist.length; i++) {
+          bhat += Math.sqrt(f1.hist[i] * f2.hist[i]);
+        }
+
+        return 0.52 * nccScore + 0.48 * bhat;
+      }
+
+      function updateTargetTemplate(target) {
+        workCtx.drawImage(rawCanvas, 0, 0, WORK_W, WORK_H);
+        const imgData = workCtx.getImageData(0, 0, WORK_W, WORK_H);
+        const feat = extractPatchFeatures(imgData, WORK_W, WORK_H, target);
+        target.features = feat;
+        target.confidence = 1.0;
+        target.vx = 0;
+        target.vy = 0;
+      }
+
+      function recordKeyframe(target, t) {
+        const roundedT = Math.round(t * 20) / 20;
+        const existingIdx = target.keyframes.findIndex(k => Math.abs(k.t - roundedT) < 0.12);
+        const kf = { t: roundedT, x: target.x, y: target.y, w: target.w, h: target.h };
+        if (existingIdx >= 0) {
+          target.keyframes[existingIdx] = kf;
+        } else {
+          target.keyframes.push(kf);
+          target.keyframes.sort((a, b) => a.t - b.t);
+        }
+      }
+
+      function applyKeyframeIfSeeked(t) {
+        for (const target of state.targets) {
+          if (!target.keyframes.length) continue;
+          // Find surrounding keyframes for smooth scrub preview
+          const kfs = target.keyframes;
+          if (t <= kfs[0].t) {
+            target.x = kfs[0].x;
+            target.y = kfs[0].y;
+            target.w = kfs[0].w;
+            target.h = kfs[0].h;
+          } else if (t >= kfs[kfs.length - 1].t) {
+            const last = kfs[kfs.length - 1];
+            target.x = last.x;
+            target.y = last.y;
+            target.w = last.w;
+            target.h = last.h;
+          } else {
+            for (let i = 0; i < kfs.length - 1; i++) {
+              if (t >= kfs[i].t && t <= kfs[i + 1].t) {
+                const ratio = (t - kfs[i].t) / Math.max(0.001, kfs[i + 1].t - kfs[i].t);
+                target.x = kfs[i].x + (kfs[i + 1].x - kfs[i].x) * ratio;
+                target.y = kfs[i].y + (kfs[i + 1].y - kfs[i].y) * ratio;
+                target.w = kfs[i].w + (kfs[i + 1].w - kfs[i].w) * ratio;
+                target.h = kfs[i].h + (kfs[i + 1].h - kfs[i].h) * ratio;
+                break;
+              }
+            }
+          }
+          target.vx = 0;
+          target.vy = 0;
+        }
+      }
+
+      function trackTargetsOnCurrentFrame(t) {
+        const currShakeGray = captureShakeGray(rawCanvas);
+        let globalDx = 0;
+        let globalDy = 0;
+
+        const dt = t - state.lastTrackTime;
+        const isConsecutive = state.lastTrackTime >= 0 && dt > 0.001 && dt < 0.45;
+
+        if (isConsecutive && state.prevShakeGray) {
+          const shift = estimateGlobalShake(state.prevShakeGray, currShakeGray);
+          globalDx = shift.dx;
+          globalDy = shift.dy;
+          state.lastGlobalDx = globalDx;
+          state.lastGlobalDy = globalDy;
+
+          const shakePx = Math.round(Math.hypot(globalDx * state.width, globalDy * state.height));
+          if (state.trackingEnabled) {
+            shakeBadge.classList.remove('hidden');
+            shakeBadge.textContent = `手振れ補正: ${shakePx}px`;
+          }
+        }
+        state.prevShakeGray = currShakeGray;
+        state.lastTrackTime = t;
+
+        if (!state.trackingEnabled || !isConsecutive || state.targets.length === 0) {
+          return;
+        }
+
+        workCtx.drawImage(rawCanvas, 0, 0, WORK_W, WORK_H);
+        const imgData = workCtx.getImageData(0, 0, WORK_W, WORK_H);
+
+        for (const target of state.targets) {
+          if (!target.enabled || !target.features) continue;
+
+          // Predict next box using global camera shake + target velocity
+          const predX = clamp(target.x + globalDx + target.vx * 0.45, 0, 1 - target.w);
+          const predY = clamp(target.y + globalDy + target.vy * 0.45, 0, 1 - target.h);
+
+          const searchRadiusX = Math.max(0.08, target.w * 0.48);
+          const searchRadiusY = Math.max(0.08, target.h * 0.48);
+          const stepCoarseX = 4 / WORK_W;
+          const stepCoarseY = 4 / WORK_H;
+
+          let bestX = predX;
+          let bestY = predY;
+          let bestScore = -1;
+
+          // Coarse search
+          for (let dy = -searchRadiusY; dy <= searchRadiusY; dy += stepCoarseY) {
+            const cy = predY + dy;
+            if (cy < 0 || cy > 1 - target.h) continue;
+            for (let dx = -searchRadiusX; dx <= searchRadiusX; dx += stepCoarseX) {
+              const cx = predX + dx;
+              if (cx < 0 || cx > 1 - target.w) continue;
+              const candFeat = extractPatchFeatures(imgData, WORK_W, WORK_H, {
+                x: cx, y: cy, w: target.w, h: target.h
+              });
+              const distPenalty = Math.hypot(dx / searchRadiusX, dy / searchRadiusY) * 0.04;
+              const score = compareFeatures(target.features, candFeat) - distPenalty;
+              if (score > bestScore) {
+                bestScore = score;
+                bestX = cx;
+                bestY = cy;
+              }
+            }
+          }
+
+          // Fine search around coarse winner
+          const fineBaseX = bestX;
+          const fineBaseY = bestY;
+          const stepFineX = 1.5 / WORK_W;
+          const stepFineY = 1.5 / WORK_H;
+          let bestFeat = null;
+
+          for (let fy = -2; fy <= 2; fy++) {
+            const cy = fineBaseY + fy * stepFineY;
+            if (cy < 0 || cy > 1 - target.h) continue;
+            for (let fx = -2; fx <= 2; fx++) {
+              const cx = fineBaseX + fx * stepFineX;
+              if (cx < 0 || cx > 1 - target.w) continue;
+              const candFeat = extractPatchFeatures(imgData, WORK_W, WORK_H, {
+                x: cx, y: cy, w: target.w, h: target.h
+              });
+              const score = compareFeatures(target.features, candFeat);
+              if (score > bestScore) {
+                bestScore = score;
+                bestX = cx;
+                bestY = cy;
+                bestFeat = candFeat;
+              }
+            }
+          }
+
+          // Smooth velocity and update position
+          const rawDx = bestX - target.x;
+          const rawDy = bestY - target.y;
+          target.vx = target.vx * 0.55 + (rawDx - globalDx) * 0.45;
+          target.vy = target.vy * 0.55 + (rawDy - globalDy) * 0.45;
+
+          target.x = bestX;
+          target.y = bestY;
+          target.confidence = clamp(bestScore, 0, 1);
+
+          // Gentle template adaptation when confidence is high
+          if (bestFeat && bestScore > 0.72) {
+            const alpha = 0.05;
+            for (let i = 0; i < target.features.patch.length; i++) {
+              target.features.patch[i] = target.features.patch[i] * (1 - alpha) + bestFeat.patch[i] * alpha;
+            }
+            for (let i = 0; i < target.features.hist.length; i++) {
+              target.features.hist[i] = target.features.hist[i] * (1 - alpha) + bestFeat.hist[i] * alpha;
+            }
+          }
+        }
+      }
+
+      // ==========================================
+      // Optional AI Face Detection (MediaPipe Tasks Vision)
+      // ==========================================
+      async function ensureFaceDetectorLoaded() {
+        if (state.aiReady && state.faceDetector) return true;
+        if (state.aiLoading) return false;
+
+        state.aiLoading = true;
+        state.aiFailed = false;
+        aiBadge.classList.remove('hidden');
+        aiBadge.textContent = 'AI顔検出モデル読込中...';
+        setStatus('AI顔検出モデルを読み込んでいます（初回のみ数秒かかります）...', 'bg-amber-500');
+
+        try {
+          const visionMod = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+          const { FilesetResolver, FaceDetector } = visionMod;
+          const filesetResolver = await FilesetResolver.forVisionTasks(
+            'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+          );
+          state.faceDetector = await FaceDetector.createFromOptions(filesetResolver, {
+            baseOptions: {
+              modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',
+              delegate: 'GPU'
+            },
+            runningMode: 'IMAGE',
+            minDetectionConfidence: 0.42
+          });
+          state.aiReady = true;
+          state.aiLoading = false;
+          aiBadge.textContent = 'AI顔検出: 準備完了';
+          setStatus('AI顔検出が有効になりました', 'bg-emerald-500');
+          showToast('AI顔検出モデルの読み込みが完了しました', 'success');
+          renderCurrentFrame(false);
+          return true;
+        } catch (err) {
+          // Retry with CPU delegate if GPU failed
+          try {
+            const visionMod = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+            const { FilesetResolver, FaceDetector } = visionMod;
+            const filesetResolver = await FilesetResolver.forVisionTasks(
+              'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+            );
+            state.faceDetector = await FaceDetector.createFromOptions(filesetResolver, {
+              baseOptions: {
+                modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',
+                delegate: 'CPU'
+              },
+              runningMode: 'IMAGE',
+              minDetectionConfidence: 0.42
+            });
+            state.aiReady = true;
+            state.aiLoading = false;
+            aiBadge.textContent = 'AI顔検出: 準備完了(CPU)';
+            setStatus('AI顔検出（CPU）が有効になりました', 'bg-emerald-500');
+            showToast('AI顔検出モデルの読み込みが完了しました', 'success');
+            renderCurrentFrame(false);
+            return true;
+          } catch (cpuErr) {
+            state.aiLoading = false;
+            state.aiFailed = true;
+            aiBadge.textContent = 'AI顔検出: 利用不可';
+            setStatus('AIモデルの読込に失敗したため「うちの子以外すべてモザイク」に戻しました', 'bg-amber-500');
+            showToast('通信環境によりAI顔検出を読み込めませんでした。確実モードに切り替えます。', 'error');
+            state.mosaicMode = 'all-except-child';
+            mosaicModeSelect.value = 'all-except-child';
+            updateModeDescription();
+            renderCurrentFrame(false);
+            return false;
+          }
+        }
+      }
+
+      function detectFacesIfNeeded(force = false) {
+        if (state.mosaicMode !== 'ai-faces-only') return;
+
+        // For the synthetic demo video, also provide exact demo face boxes so AI mode can be tested seamlessly
+        if (state.mode === 'demo' && !state.aiReady) {
+          state.detectedFaces = getDemoSyntheticFaceBoxes(state.currentTime);
+          return;
+        }
+
+        if (!state.aiReady || !state.faceDetector) {
+          state.detectedFaces = [];
+          return;
+        }
+
+        const now = performance.now();
+        if (!force && now - state.lastAiDetectMs < 75) return;
+        state.lastAiDetectMs = now;
+
+        try {
+          const result = state.faceDetector.detect(rawCanvas);
+          const detections = (result && result.detections) ? result.detections : [];
+          let boxes = detections.map(d => {
+            const b = d.boundingBox;
+            return {
+              x: b.originX / state.width,
+              y: b.originY / state.height,
+              w: b.width / state.width,
+              h: b.height / state.height
+            };
+          });
+          // In demo mode with cartoon characters, supplement if real-face model finds 0
+          if (state.mode === 'demo' && boxes.length === 0) {
+            boxes = getDemoSyntheticFaceBoxes(state.currentTime);
+          }
+          state.detectedFaces = boxes;
+          aiBadge.textContent = `AI顔検出: ${boxes.length}人`;
+        } catch (e) {
+          // Keep previous faces if single frame fails
+        }
+      }
+
+      function getDemoSyntheticFaceBoxes(t) {
+        const { sx, sy } = getDemoCameraShake(t);
+        const w = state.width;
+        const h = state.height;
+        const child = getDemoChildPosition(t);
+        const people = [
+          { x: w * (0.16 + 0.08 * Math.sin(t * 0.55)) + sx, y: h * 0.54 - 28 * 0.95 + sy, r: 26 * 0.95 },
+          { x: w * (0.82 - 0.16 * Math.sin(t * 0.45)) + sx, y: h * 0.53 - 28 * 1.05 + sy, r: 26 * 1.05 },
+          { x: w * (0.64 + 0.18 * Math.sin(t * 0.5 + 0.3)) + sx, y: h * 0.47 - 28 * 0.78 + sy, r: 26 * 0.78 },
+          { x: child.cx * w + sx, y: child.cy * h - 28 * child.scale + sy, r: 26 * child.scale }
+        ];
+        return people.map(p => ({
+          x: (p.x - p.r) / w,
+          y: (p.y - p.r) / h,
+          w: (p.r * 2) / w,
+          h: (p.r * 2) / h
+        }));
+      }
+
+      function isBoxProtected(box) {
+        const cx = box.x + box.w / 2;
+        const cy = box.y + box.h / 2;
+        for (const t of state.targets) {
+          if (!t.enabled) continue;
+          const padW = (t.w * (state.marginScale - 1)) / 2;
+          const padH = (t.h * (state.marginScale - 1)) / 2;
+          const tx1 = t.x - padW;
+          const ty1 = t.y - padH;
+          const tx2 = t.x + t.w + padW;
+          const ty2 = t.y + t.h + padH;
+          if (cx >= tx1 && cx <= tx2 && cy >= ty1 && cy <= ty2) {
+            return true;
+          }
+          // Check area overlap > 25%
+          const ix1 = Math.max(box.x, tx1);
+          const iy1 = Math.max(box.y, ty1);
+          const ix2 = Math.min(box.x + box.w, tx2);
+          const iy2 = Math.min(box.y + box.h, ty2);
+          if (ix2 > ix1 && iy2 > iy1) {
+            const interArea = (ix2 - ix1) * (iy2 - iy1);
+            const boxArea = Math.max(1e-6, box.w * box.h);
+            if (interArea / boxArea > 0.25) return true;
+          }
+        }
+        return false;
+      }
+
+      // ==========================================
+      // Mosaic & Compositing Pipeline
+      // ==========================================
+      function buildMosaicFrame() {
+        const w = state.width;
+        const h = state.height;
+        mosaicCtx.clearRect(0, 0, w, h);
+
+        if (state.effectType === 'blur') {
+          const blurPx = Math.max(4, Math.round(state.strength * 0.85));
+          mosaicCtx.save();
+          mosaicCtx.filter = `blur(${blurPx}px)`;
+          mosaicCtx.drawImage(rawCanvas, 0, 0, w, h);
+          mosaicCtx.restore();
+          // Fallback if browser ignores ctx.filter
+          if (mosaicCtx.filter === 'none') {
+            drawPixelated(mosaicCtx, rawCanvas, w, h, state.strength);
+          }
+        } else {
+          drawPixelated(mosaicCtx, rawCanvas, w, h, state.strength);
+        }
+      }
+
+      function drawPixelated(dstCtx, srcCanvas, w, h, blockSize) {
+        const sw = Math.max(8, Math.round(w / blockSize));
+        const sh = Math.max(8, Math.round(h / blockSize));
+        if (smallCanvas.width !== sw || smallCanvas.height !== sh) {
+          smallCanvas.width = sw;
+          smallCanvas.height = sh;
+        }
+        smallCtx.imageSmoothingEnabled = true;
+        smallCtx.drawImage(srcCanvas, 0, 0, sw, sh);
+
+        dstCtx.imageSmoothingEnabled = false;
+        dstCtx.drawImage(smallCanvas, 0, 0, sw, sh, 0, 0, w, h);
+        dstCtx.imageSmoothingEnabled = true;
+      }
+
+      function drawShapePath(ctx, x, y, w, h, shape) {
+        ctx.beginPath();
+        if (shape === 'ellipse') {
+          ctx.ellipse(x + w / 2, y + h / 2, Math.max(1, w / 2), Math.max(1, h / 2), 0, 0, Math.PI * 2);
+        } else {
+          const r = Math.min(w, h) * 0.22;
+          ctx.roundRect(x, y, w, h, r);
+        }
+        ctx.closePath();
+      }
+
+      function composeProcessedFrame(outCtx, w, h, drawOverlays) {
+        // 1. Original-only view
+        if (state.viewMode === 'original' && drawOverlays) {
+          outCtx.drawImage(rawCanvas, 0, 0, w, h);
+          if (state.showOverlay) drawTargetOverlays(outCtx, w, h);
+          return;
+        }
+
+        // 2. Build processed canvas
+        buildMosaicFrame();
+
+        if (state.mosaicMode === 'all-except-child') {
+          // Base = full mosaic
+          outCtx.drawImage(mosaicCanvas, 0, 0, w, h);
+
+          // Cut out sharp regions for each enabled protected child
+          const enabledTargets = state.targets.filter(t => t.enabled);
+          if (enabledTargets.length > 0) {
+            if (state.featherEnabled) {
+              // Smooth feathered mask via offscreen layer
+              maskLayerCtx.globalCompositeOperation = 'source-over';
+              for (const t of enabledTargets) {
+                const cx = (t.x + t.w / 2) * w;
+                const cy = (t.y + t.h / 2) * h;
+                const rx = Math.max(8, (t.w * w * state.marginScale) / 2);
+                const ry = Math.max(8, (t.h * h * state.marginScale) / 2);
+
+                maskLayerCtx.clearRect(0, 0, w, h);
+                maskLayerCtx.save();
+                if (state.maskShape === 'ellipse') {
+                  maskLayerCtx.translate(cx, cy);
+                  maskLayerCtx.scale(rx, ry);
+                  const grad = maskLayerCtx.createRadialGradient(0, 0, 0.72, 0, 0, 1.0);
+                  grad.addColorStop(0, 'rgba(0,0,0,1)');
+                  grad.addColorStop(1, 'rgba(0,0,0,0)');
+                  maskLayerCtx.fillStyle = grad;
+                  maskLayerCtx.beginPath();
+                  maskLayerCtx.arc(0, 0, 1.0, 0, Math.PI * 2);
+                  maskLayerCtx.fill();
+                } else {
+                  const bx = cx - rx;
+                  const by = cy - ry;
+                  maskLayerCtx.shadowColor = 'rgba(0,0,0,1)';
+                  maskLayerCtx.shadowBlur = 16;
+                  maskLayerCtx.fillStyle = 'rgba(0,0,0,1)';
+                  drawShapePath(maskLayerCtx, bx + 8, by + 8, Math.max(4, rx * 2 - 16), Math.max(4, ry * 2 - 16), 'rounded');
+                  maskLayerCtx.fill();
+                }
+                maskLayerCtx.restore();
+
+                maskLayerCtx.globalCompositeOperation = 'source-in';
+                maskLayerCtx.drawImage(rawCanvas, 0, 0, w, h);
+                maskLayerCtx.globalCompositeOperation = 'source-over';
+                outCtx.drawImage(maskLayerCanvas, 0, 0, w, h);
+              }
+            } else {
+              for (const t of enabledTargets) {
+                const cw = t.w * w * state.marginScale;
+                const ch = t.h * h * state.marginScale;
+                const cx = (t.x + t.w / 2) * w - cw / 2;
+                const cy = (t.y + t.h / 2) * h - ch / 2;
+                outCtx.save();
+                drawShapePath(outCtx, cx, cy, cw, ch, state.maskShape);
+                outCtx.clip();
+                outCtx.drawImage(rawCanvas, 0, 0, w, h);
+                outCtx.restore();
+              }
+            }
+          }
+        } else {
+          // AI Face Detection Mode: Base = sharp original, mosaic ONLY non-protected detected faces
+          outCtx.drawImage(rawCanvas, 0, 0, w, h);
+          for (const face of state.detectedFaces) {
+            if (isBoxProtected(face)) continue;
+            const expand = 1.38;
+            const fw = face.w * w * expand;
+            const fh = face.h * h * expand;
+            const fx = (face.x + face.w / 2) * w - fw / 2;
+            const fy = (face.y + face.h / 2) * h - fh / 2;
+            outCtx.save();
+            drawShapePath(outCtx, fx, fy, fw, fh, state.maskShape);
+            outCtx.clip();
+            outCtx.drawImage(mosaicCanvas, 0, 0, w, h);
+            outCtx.restore();
+          }
+        }
+
+        // 3. Split comparison mode (preview only)
+        if (state.viewMode === 'split' && drawOverlays) {
+          const splitX = Math.round(w / 2);
+          outCtx.save();
+          outCtx.beginPath();
+          outCtx.rect(0, 0, splitX, h);
+          outCtx.clip();
+          outCtx.drawImage(rawCanvas, 0, 0, w, h);
+          outCtx.restore();
+
+          // Divider line & labels
+          outCtx.save();
+          outCtx.strokeStyle = '#ffffff';
+          outCtx.lineWidth = 2;
+          outCtx.beginPath();
+          outCtx.moveTo(splitX, 0);
+          outCtx.lineTo(splitX, h);
+          outCtx.stroke();
+
+          outCtx.fillStyle = 'rgba(15,23,42,0.75)';
+          outCtx.fillRect(10, h - 32, 66, 22);
+          outCtx.fillRect(splitX + 10, h - 32, 66, 22);
+          outCtx.fillStyle = '#ffffff';
+          outCtx.font = 'bold 11px sans-serif';
+          outCtx.fillText('元映像', 24, h - 17);
+          outCtx.fillText('処理後', splitX + 24, h - 17);
+          outCtx.restore();
+        }
+
+        // 4. Interactive tracking overlays (preview only, never exported)
+        if (drawOverlays && state.showOverlay) {
+          drawTargetOverlays(outCtx, w, h);
+        }
+      }
+
+      function drawTargetOverlays(ctx, w, h) {
+        ctx.save();
+
+        // Draw AI detected non-protected faces subtly in AI mode
+        if (state.mosaicMode === 'ai-faces-only') {
+          for (const face of state.detectedFaces) {
+            if (isBoxProtected(face)) continue;
+            ctx.strokeStyle = 'rgba(244, 63, 94, 0.7)';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([4, 4]);
+            ctx.strokeRect(face.x * w, face.y * h, face.w * w, face.h * h);
+          }
+          ctx.setLineDash([]);
+        }
+
+        // Draw protected child targets
+        for (const t of state.targets) {
+          const x = t.x * w;
+          const y = t.y * h;
+          const bw = t.w * w;
+          const bh = t.h * h;
+          const isSelected = t.id === state.selectedTargetId;
+
+          ctx.strokeStyle = t.enabled ? t.color : '#94a3b8';
+          ctx.lineWidth = isSelected ? 3 : 2;
+          if (!t.enabled) ctx.setLineDash([6, 4]);
+          else ctx.setLineDash([]);
+
+          ctx.strokeRect(x, y, bw, bh);
+          ctx.setLineDash([]);
+
+          // Corner label
+          const confPct = Math.round((t.confidence || 0) * 100);
+          const label = t.enabled ? `${t.name} (${confPct}%)` : `${t.name} (OFF)`;
+          ctx.font = 'bold 12px Inter, sans-serif';
+          const textW = ctx.measureText(label).width;
+          const labelY = Math.max(22, y);
+
+          ctx.fillStyle = t.enabled ? t.color : '#64748b';
+          ctx.beginPath();
+          ctx.roundRect(x, labelY - 22, textW + 14, 20, [6, 6, 0, 0]);
+          ctx.fill();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(label, x + 7, labelY - 8);
+
+          // Resize handle (bottom-right)
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = t.enabled ? t.color : '#64748b';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(x + bw, y + bh, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Draw in-progress drag box
+        if (state.draftBox) {
+          const d = state.draftBox;
+          ctx.strokeStyle = '#38bdf8';
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 4]);
+          ctx.fillRect(d.x * w, d.y * h, d.w * w, d.h * h);
+          ctx.strokeRect(d.x * w, d.y * h, d.w * w, d.h * h);
+          ctx.setLineDash([]);
+        }
+
+        ctx.restore();
+      }
+
+      // ==========================================
+      // Frame Capture & Main Loop
+      // ==========================================
+      function drawSourceToRawCanvas() {
+        if (state.mode === 'demo') {
+          renderDemoFrame(rawCtx, state.width, state.height, state.currentTime);
+        } else if (sourceVideo.readyState >= 2) {
+          rawCtx.drawImage(sourceVideo, 0, 0, state.width, state.height);
+        }
+      }
+
+      function renderCurrentFrame(runTracker = false, drawOverlays = true) {
+        drawSourceToRawCanvas();
+        if (runTracker) {
+          trackTargetsOnCurrentFrame(state.currentTime);
+        }
+        detectFacesIfNeeded(runTracker);
+        composeProcessedFrame(stageCtx, state.width, state.height, drawOverlays);
+
+        // Sync UI timeline
+        currentTimeLabel.textContent = formatTime(state.currentTime);
+        seekSlider.value = String(state.currentTime);
+      }
+
+      function animationLoop(now) {
+        if (!state.isPlaying) return;
+
+        if (state.mode === 'demo') {
+          const dt = state.lastPerfTime ? Math.min(0.08, (now - state.lastPerfTime) / 1000) : 0.016;
+          state.lastPerfTime = now;
+          state.currentTime += dt;
+
+          if (state.currentTime >= state.duration) {
+            if (state.isExporting) {
+              state.currentTime = state.duration;
+              renderCurrentFrame(true, false);
+              finishExport();
+              return;
+            }
+            // Loop demo playback smoothly
+            state.currentTime = 0;
+            state.lastTrackTime = -1;
+            state.prevShakeGray = null;
+            applyKeyframeIfSeeked(0);
+          }
+          renderCurrentFrame(true, !state.isExporting);
+        } else {
+          if (sourceVideo.ended) {
+            if (state.isExporting) {
+              finishExport();
+              return;
+            }
+            pausePlayback();
+            return;
+          }
+          state.currentTime = sourceVideo.currentTime;
+          renderCurrentFrame(true, !state.isExporting);
+        }
+
+        if (state.isExporting) {
+          const pct = clamp(Math.round((state.currentTime / Math.max(0.1, state.duration)) * 100), 0, 100);
+          exportProgressPct.textContent = `${pct}%`;
+          exportProgressBar.style.width = `${pct}%`;
+        }
+
+        state.rafId = requestAnimationFrame(animationLoop);
+      }
+
+      function startPlayback() {
+        if (state.isPlaying) return;
+        state.isPlaying = true;
+        state.lastPerfTime = performance.now();
+        updatePlayButtonUI();
+
+        if (state.mode === 'video') {
+          if (sourceVideo.ended || sourceVideo.currentTime >= state.duration - 0.05) {
+            sourceVideo.currentTime = 0;
+            state.lastTrackTime = -1;
+            state.prevShakeGray = null;
+            applyKeyframeIfSeeked(0);
+          }
+          sourceVideo.play().catch(() => {
+            showToast('動画の再生を開始できませんでした', 'error');
+            pausePlayback();
+          });
+        }
+        state.rafId = requestAnimationFrame(animationLoop);
+      }
+
+      function pausePlayback() {
+        state.isPlaying = false;
+        if (state.rafId) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+        }
+        if (state.mode === 'video' && !sourceVideo.paused) {
+          sourceVideo.pause();
+        }
+        updatePlayButtonUI();
+        renderCurrentFrame(false, true);
+      }
+
+      function updatePlayButtonUI() {
+        playBtnText.textContent = state.isPlaying ? '一時停止' : '再生';
+        playIconWrap.innerHTML = state.isPlaying ? '<i data-lucide="pause" class="w-4 h-4"></i>' : '<i data-lucide="play" class="w-4 h-4"></i>';
+        lucide.createIcons();
+      }
+
+      // ==========================================
+      // Target List UI & Management
+      // ==========================================
+      function addTarget(normBox, customName = null) {
+        const color = TARGET_COLORS[(state.nextTargetNum - 1) % TARGET_COLORS.length];
+        const target = {
+          id: `t_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          name: customName || `うちの子 ${state.nextTargetNum}`,
+          color,
+          x: clamp(normBox.x, 0, 0.94),
+          y: clamp(normBox.y, 0, 0.94),
+          w: clamp(normBox.w, 0.04, 1 - normBox.x),
+          h: clamp(normBox.h, 0.04, 1 - normBox.y),
+          vx: 0,
+          vy: 0,
+          confidence: 1.0,
+          enabled: true,
+          features: null,
+          keyframes: []
+        };
+        state.nextTargetNum += 1;
+        state.targets.push(target);
+        state.selectedTargetId = target.id;
+
+        drawSourceToRawCanvas();
+        updateTargetTemplate(target);
+        recordKeyframe(target, state.currentTime);
+        renderTargetList();
+        renderCurrentFrame(false, true);
+        return target;
+      }
+
+      function renderTargetList() {
+        targetListEl.innerHTML = '';
+        if (state.targets.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'text-center py-5 px-3 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-xs text-slate-500';
+          empty.textContent = '保護対象が未登録です。映像上で自分の子供をドラッグして囲んでください。';
+          targetListEl.appendChild(empty);
+          return;
+        }
+
+        for (const t of state.targets) {
+          const row = document.createElement('div');
+          const isSelected = t.id === state.selectedTargetId;
+          row.className = `flex items-center justify-between gap-2 p-2.5 rounded-xl border transition ${
+            isSelected ? 'bg-blue-50/70 border-blue-300' : 'bg-slate-50 border-slate-200'
+          }`;
+
+          const left = document.createElement('div');
+          left.className = 'flex items-center gap-2 min-w-0 flex-1';
+
+          const dot = document.createElement('span');
+          dot.className = 'w-3 h-3 rounded-full shrink-0';
+          dot.style.backgroundColor = t.enabled ? t.color : '#94a3b8';
+
+          const info = document.createElement('div');
+          info.className = 'min-w-0';
+          const title = document.createElement('div');
+          title.className = 'text-xs font-bold text-slate-800 truncate';
+          title.textContent = t.name;
+          const sub = document.createElement('div');
+          sub.className = 'text-[11px] text-slate-500';
+          sub.textContent = `キーフレーム: ${t.keyframes.length}点`;
+          info.appendChild(title);
+          info.appendChild(sub);
+
+          left.appendChild(dot);
+          left.appendChild(info);
+
+          const actions = document.createElement('div');
+          actions.className = 'flex items-center gap-1 shrink-0';
+
+          const toggleBtn = document.createElement('button');
+          toggleBtn.type = 'button';
+          toggleBtn.className = `text-[11px] font-semibold px-2 py-1 rounded-lg transition ${
+            t.enabled ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-slate-200 text-slate-600 hover:bg-slate-300'
+          }`;
+          toggleBtn.textContent = t.enabled ? 'ON' : 'OFF';
+          toggleBtn.addEventListener('click', () => {
+            t.enabled = !t.enabled;
+            renderTargetList();
+            renderCurrentFrame(false, true);
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'text-slate-400 hover:text-rose-600 p-1 rounded-lg transition';
+          delBtn.setAttribute('aria-label', `${t.name}を削除`);
+          delBtn.innerHTML = '<i data-lucide="trash-2" class="w-4 h-4"></i>';
+          delBtn.addEventListener('click', () => {
+            state.targets = state.targets.filter(item => item.id !== t.id);
+            if (state.selectedTargetId === t.id) {
+              state.selectedTargetId = state.targets[0]?.id || null;
+            }
+            renderTargetList();
+            renderCurrentFrame(false, true);
+          });
+
+          actions.appendChild(toggleBtn);
+          actions.appendChild(delBtn);
+          row.appendChild(left);
+          row.appendChild(actions);
+          targetListEl.appendChild(row);
+        }
+        lucide.createIcons();
+      }
+
+      // ==========================================
+      // Canvas Pointer Interaction (Drag to Create / Move / Resize)
+      // ==========================================
+      function getNormPointerPos(evt) {
+        const rect = stageCanvas.getBoundingClientRect();
+        const nx = clamp((evt.clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+        const ny = clamp((evt.clientY - rect.top) / Math.max(1, rect.height), 0, 1);
+        return { x: nx, y: ny };
+      }
+
+      stageCanvas.addEventListener('pointerdown', (evt) => {
+        if (state.isExporting) return;
+        evt.preventDefault();
+        stageCanvas.setPointerCapture(evt.pointerId);
+
+        const pos = getNormPointerPos(evt);
+        const handleTolX = 18 / Math.max(1, stageCanvas.getBoundingClientRect().width);
+        const handleTolY = 18 / Math.max(1, stageCanvas.getBoundingClientRect().height);
+
+        // 1. Check resize handle hit (top-most target first)
+        for (let i = state.targets.length - 1; i >= 0; i--) {
+          const t = state.targets[i];
+          const hx = t.x + t.w;
+          const hy = t.y + t.h;
+          if (Math.abs(pos.x - hx) <= handleTolX && Math.abs(pos.y - hy) <= handleTolY) {
+            state.dragMode = 'resize';
+            state.dragTargetId = t.id;
+            state.selectedTargetId = t.id;
+            state.dragStart = pos;
+            state.dragBoxStart = { x: t.x, y: t.y, w: t.w, h: t.h };
+            renderTargetList();
+            return;
+          }
+        }
+
+        // 2. Check inside existing box hit (move / correct tracking)
+        for (let i = state.targets.length - 1; i >= 0; i--) {
+          const t = state.targets[i];
+          if (pos.x >= t.x && pos.x <= t.x + t.w && pos.y >= t.y && pos.y <= t.y + t.h) {
+            state.dragMode = 'move';
+            state.dragTargetId = t.id;
+            state.selectedTargetId = t.id;
+            state.dragStart = pos;
+            state.dragBoxStart = { x: t.x, y: t.y, w: t.w, h: t.h };
+            renderTargetList();
+            return;
+          }
+        }
+
+        // 3. Otherwise start creating a new protected child box
+        state.dragMode = 'create';
+        state.dragStart = pos;
+        state.draftBox = { x: pos.x, y: pos.y, w: 0, h: 0 };
+      });
+
+      stageCanvas.addEventListener('pointermove', (evt) => {
+        if (!state.dragMode) return;
+        evt.preventDefault();
+        const pos = getNormPointerPos(evt);
+
+        if (state.dragMode === 'create') {
+          const x = Math.min(state.dragStart.x, pos.x);
+          const y = Math.min(state.dragStart.y, pos.y);
+          const w = Math.abs(pos.x - state.dragStart.x);
+          const h = Math.abs(pos.y - state.dragStart.y);
+          state.draftBox = { x, y, w, h };
+          renderCurrentFrame(false, true);
+        } else if (state.dragMode === 'move') {
+          const t = state.targets.find(item => item.id === state.dragTargetId);
+          if (!t) return;
+          const dx = pos.x - state.dragStart.x;
+          const dy = pos.y - state.dragStart.y;
+          t.x = clamp(state.dragBoxStart.x + dx, 0, 1 - t.w);
+          t.y = clamp(state.dragBoxStart.y + dy, 0, 1 - t.h);
+          renderCurrentFrame(false, true);
+        } else if (state.dragMode === 'resize') {
+          const t = state.targets.find(item => item.id === state.dragTargetId);
+          if (!t) return;
+          t.w = clamp(pos.x - t.x, 0.05, 1 - t.x);
+          t.h = clamp(pos.y - t.y, 0.05, 1 - t.y);
+          renderCurrentFrame(false, true);
+        }
+      });
+
+      function finishPointerDrag(evt) {
+        if (!state.dragMode) return;
+        if (evt.pointerId != null && stageCanvas.hasPointerCapture(evt.pointerId)) {
+          stageCanvas.releasePointerCapture(evt.pointerId);
+        }
+
+        if (state.dragMode === 'create' && state.draftBox) {
+          if (state.draftBox.w >= 0.035 && state.draftBox.h >= 0.045) {
+            const added = addTarget(state.draftBox);
+            showToast(`${added.name} を登録しました（自動追従ON）`, 'success');
+          }
+          state.draftBox = null;
+        } else if ((state.dragMode === 'move' || state.dragMode === 'resize') && state.dragTargetId) {
+          const t = state.targets.find(item => item.id === state.dragTargetId);
+          if (t) {
+            drawSourceToRawCanvas();
+            updateTargetTemplate(t);
+            recordKeyframe(t, state.currentTime);
+            renderTargetList();
+            showToast(`${t.name} の位置を補正しました`, 'info');
+          }
+        }
+
+        state.dragMode = null;
+        state.dragTargetId = null;
+        state.dragStart = null;
+        state.dragBoxStart = null;
+        renderCurrentFrame(false, true);
+      }
+
+      stageCanvas.addEventListener('pointerup', finishPointerDrag);
+      stageCanvas.addEventListener('pointercancel', finishPointerDrag);
+
+      // ==========================================
+      // Video Loading (User File & Demo)
+      // ==========================================
+      function loadDemoVideo() {
+        pausePlayback();
+        state.mode = 'demo';
+        state.duration = DEMO_DURATION;
+        state.currentTime = 0;
+        state.lastTrackTime = -1;
+        state.targets = [];
+        state.nextTargetNum = 1;
+        state.selectedTargetId = null;
+        state.detectedFaces = [];
+
+        resizeProcessingBuffers(854, 480);
+        seekSlider.max = String(DEMO_DURATION);
+        seekSlider.value = '0';
+        durationLabel.textContent = formatTime(DEMO_DURATION);
+        sourceBadge.textContent = 'デモ動画（公園・手振れあり）';
+        setStatus('デモ動画を読み込み済み：再生で自動追従を確認できます', 'bg-emerald-500');
+
+        // Pre-place 1 protected target on the red-shirt child at t=0
+        drawSourceToRawCanvas();
+        const child = getDemoChildPosition(0);
+        const { sx, sy } = getDemoCameraShake(0);
+        const cx = child.cx + sx / state.width;
+        const cy = child.cy + sy / state.height;
+        addTarget({
+          x: clamp(cx - 0.055, 0, 0.88),
+          y: clamp(cy - 0.13, 0, 0.72),
+          w: 0.11,
+          h: 0.27
+        }, 'うちの子 1');
+
+        renderCurrentFrame(false, true);
+      }
+
+      videoFileInput.addEventListener('change', (evt) => {
+        const file = evt.target.files && evt.target.files[0];
+        if (!file) return;
+
+        pausePlayback();
+        if (state.videoUrl) {
+          URL.revokeObjectURL(state.videoUrl);
+        }
+        state.videoUrl = URL.createObjectURL(file);
+        sourceVideo.src = state.videoUrl;
+        sourceVideo.load();
+        setStatus(`「${file.name}」を読み込んでいます...`, 'bg-amber-500');
+
+        sourceVideo.onloadedmetadata = () => {
+          state.mode = 'video';
+          const vw = sourceVideo.videoWidth || 854;
+          const vh = sourceVideo.videoHeight || 480;
+          // Cap internal processing resolution to 1280px max width for smooth mobile/desktop speed
+          const scale = vw > 1280 ? 1280 / vw : 1;
+          resizeProcessingBuffers(Math.round(vw * scale), Math.round(vh * scale));
+
+          state.duration = Number.isFinite(sourceVideo.duration) ? sourceVideo.duration : 10;
+          state.currentTime = 0;
+          state.lastTrackTime = -1;
+          state.targets = [];
+          state.nextTargetNum = 1;
+          state.selectedTargetId = null;
+          state.detectedFaces = [];
+
+          seekSlider.max = String(state.duration);
+          seekSlider.value = '0';
+          durationLabel.textContent = formatTime(state.duration);
+          sourceBadge.textContent = `${file.name} (${vw}×${vh})`;
+          renderTargetList();
+
+          sourceVideo.currentTime = 0.01;
+        };
+
+        sourceVideo.onseeked = () => {
+          if (state.mode === 'video' && !state.isPlaying) {
+            state.currentTime = sourceVideo.currentTime;
+            renderCurrentFrame(false, true);
+            if (state.targets.length === 0) {
+              setStatus('動画読込完了：映像上で自分の子供をドラッグして囲んでください', 'bg-blue-500');
+            }
+          }
+        };
+
+        sourceVideo.onerror = () => {
+          showToast('この動画形式はブラウザで読み込めませんでした（MP4/MOV/WebM推奨）', 'error');
+          setStatus('動画の読み込みに失敗しました', 'bg-rose-500');
+        };
+      });
+
+      // ==========================================
+      // Export Video (MediaRecorder + Audio Merge)
+      // ==========================================
+      let activeRecorder = null;
+      let recordedChunks = [];
+
+      function getSupportedMimeType() {
+        const candidates = [
+          'video/mp4;codecs=avc1,mp4a.40.2',
+          'video/mp4',
+          'video/webm;codecs=vp9,opus',
+          'video/webm;codecs=vp8,opus',
+          'video/webm'
+        ];
+        if (typeof MediaRecorder === 'undefined') return '';
+        for (const mime of candidates) {
+          if (MediaRecorder.isTypeSupported(mime)) return mime;
+        }
+        return '';
+      }
+
+      async function startExport() {
+        if (state.isExporting) return;
+        if (typeof MediaRecorder === 'undefined' || !stageCanvas.captureStream) {
+          showToast('お使いのブラウザは動画の書き出し（MediaRecorder）に対応していません。Chrome / Edge / Safari最新版をご利用ください。', 'error');
+          return;
+        }
+        if (state.targets.length === 0) {
+          showToast('先に映像上で保護対象（うちの子）を囲んでください', 'error');
+          return;
+        }
+
+        pausePlayback();
+        state.isExporting = true;
+        state.exportCancelled = false;
+        recordedChunks = [];
+
+        // Reset to start & apply initial keyframe
+        state.currentTime = 0;
+        state.lastTrackTime = -1;
+        state.prevShakeGray = null;
+        applyKeyframeIfSeeked(0);
+
+        if (state.mode === 'video') {
+          sourceVideo.currentTime = 0;
+          await new Promise(resolve => {
+            const onSeek = () => {
+              sourceVideo.removeEventListener('seeked', onSeek);
+              resolve();
+            };
+            sourceVideo.addEventListener('seeked', onSeek);
+            setTimeout(resolve, 400);
+          });
+        }
+
+        // Prepare video + audio stream
+        const canvasStream = stageCanvas.captureStream(30);
+        const tracks = [...canvasStream.getVideoTracks()];
+
+        if (state.mode === 'video') {
+          try {
+            if (!state.audioCtx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (AudioCtx) {
+                state.audioCtx = new AudioCtx();
+                state.audioSourceNode = state.audioCtx.createMediaElementSource(sourceVideo);
+                state.audioDestNode = state.audioCtx.createMediaStreamDestination();
+                state.audioSourceNode.connect(state.audioDestNode);
+                state.audioSourceNode.connect(state.audioCtx.destination);
+              }
+            }
+            if (state.audioCtx && state.audioCtx.state === 'suspended') {
+              await state.audioCtx.resume();
+            }
+            if (state.audioDestNode) {
+              sourceVideo.muted = false;
+              const audioTracks = state.audioDestNode.stream.getAudioTracks();
+              tracks.push(...audioTracks);
+            }
+          } catch (e) {
+            // Proceed video-only if audio capture is restricted
+          }
+        }
+
+        const combinedStream = new MediaStream(tracks);
+        const mimeType = getSupportedMimeType();
+        const options = mimeType ? { mimeType, videoBitsPerSecond: 4500000 } : { videoBitsPerSecond: 4500000 };
+
+        try {
+          activeRecorder = new MediaRecorder(combinedStream, options);
+        } catch (err) {
+          activeRecorder = new MediaRecorder(combinedStream);
+        }
+
+        activeRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+        };
+
+        activeRecorder.onstop = () => {
+          if (state.mode === 'video') {
+            sourceVideo.muted = true;
+          }
+          if (!state.exportCancelled && recordedChunks.length > 0) {
+            const actualMime = activeRecorder.mimeType || mimeType || 'video/webm';
+            const ext = actualMime.includes('mp4') ? 'mp4' : 'webm';
+            const blob = new Blob(recordedChunks, { type: actualMime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+            a.href = url;
+            a.download = `uchinoko_clear_${stamp}.${ext}`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+            showToast(`書き出しが完了しました（.${ext}形式で保存）`, 'success');
+            setStatus('動画の書き出しが完了しました', 'bg-emerald-500');
+          } else {
+            setStatus('書き出しを中止しました', 'bg-slate-400');
+          }
+
+          state.isExporting = false;
+          exportBtn.disabled = false;
+          exportBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+          cancelExportBtn.classList.add('hidden');
+          exportProgressBox.classList.add('hidden');
+          renderCurrentFrame(false, true);
+        };
+
+        // UI state for exporting
+        exportBtn.disabled = true;
+        exportBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        cancelExportBtn.classList.remove('hidden');
+        exportProgressBox.classList.remove('hidden');
+        exportProgressLabel.textContent = '自動追従・モザイク処理しながら書き出し中...';
+        exportProgressPct.textContent = '0%';
+        exportProgressBar.style.width = '0%';
+        setStatus('動画を書き出しています（タブを閉じずにお待ちください）', 'bg-blue-500');
+
+        renderCurrentFrame(false, false);
+        activeRecorder.start(250);
+        startPlayback();
+      }
+
+      function finishExport() {
+        pausePlayback();
+        if (activeRecorder && activeRecorder.state !== 'inactive') {
+          activeRecorder.stop();
+        }
+      }
+
+      function cancelExport() {
+        if (!state.isExporting) return;
+        state.exportCancelled = true;
+        finishExport();
+        showToast('書き出しを中止しました', 'info');
+      }
+
+      // ==========================================
+      // Controls Event Listeners
+      // ==========================================
+      loadDemoBtn.addEventListener('click', () => {
+        loadDemoVideo();
+        showToast('デモ動画を読み込みました。「再生」で追従を確認できます', 'info');
+      });
+
+      playPauseBtn.addEventListener('click', () => {
+        if (state.isExporting) return;
+        if (state.isPlaying) pausePlayback();
+        else startPlayback();
+      });
+
+      function seekTo(newTime) {
+        if (state.isExporting) return;
+        const t = clamp(newTime, 0, state.duration);
+        state.currentTime = t;
+        state.lastTrackTime = -1;
+        state.prevShakeGray = null;
+        applyKeyframeIfSeeked(t);
+
+        if (state.mode === 'video') {
+          sourceVideo.currentTime = t;
+        } else {
+          renderCurrentFrame(false, true);
+        }
+      }
+
+      seekSlider.addEventListener('input', (evt) => {
+        seekTo(parseFloat(evt.target.value));
+      });
+
+      stepBackBtn.addEventListener('click', () => {
+        pausePlayback();
+        seekTo(state.currentTime - 0.5);
+      });
+
+      stepFwdBtn.addEventListener('click', () => {
+        pausePlayback();
+        seekTo(state.currentTime + 0.5);
+      });
+
+      resetStartBtn.addEventListener('click', () => {
+        pausePlayback();
+        seekTo(0);
+      });
+
+      toggleOverlayBtn.addEventListener('click', () => {
+        state.showOverlay = !state.showOverlay;
+        overlayBtnLabel.textContent = state.showOverlay ? '枠: 表示' : '枠: 非表示';
+        renderCurrentFrame(false, true);
+      });
+
+      viewModeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.viewMode = btn.dataset.view;
+          viewModeBtns.forEach(b => {
+            const active = b.dataset.view === state.viewMode;
+            b.className = `view-mode-btn px-2.5 py-1 rounded-lg font-medium transition ${
+              active ? 'bg-blue-600 text-white' : 'text-slate-300 hover:text-white'
+            }`;
+          });
+          renderCurrentFrame(false, true);
+        });
+      });
+
+      clearTargetsBtn.addEventListener('click', () => {
+        state.targets = [];
+        state.selectedTargetId = null;
+        renderTargetList();
+        renderCurrentFrame(false, true);
+        showToast('すべての保護対象を解除しました', 'info');
+      });
+
+      function updateModeDescription() {
+        if (state.mosaicMode === 'all-except-child') {
+          modeDescription.textContent = '保護対象以外の背景・周囲の人物をまるごと隠すため、後ろ姿や遠くの人が映っても漏れなく保護できます。';
+          aiBadge.classList.add('hidden');
+        } else {
+          modeDescription.textContent = 'ブラウザ内のAIが動画内の顔を検出し、登録したうちの子以外の顔だけに自動でモザイクをかけます。';
+          aiBadge.classList.remove('hidden');
+        }
+      }
+
+      mosaicModeSelect.addEventListener('change', (evt) => {
+        state.mosaicMode = evt.target.value;
+        updateModeDescription();
+        if (state.mosaicMode === 'ai-faces-only') {
+          ensureFaceDetectorLoaded();
+        }
+        renderCurrentFrame(false, true);
+      });
+
+      effectTypeSelect.addEventListener('change', (evt) => {
+        state.effectType = evt.target.value;
+        renderCurrentFrame(false, true);
+      });
+
+      maskShapeSelect.addEventListener('change', (evt) => {
+        state.maskShape = evt.target.value;
+        renderCurrentFrame(false, true);
+      });
+
+      strengthSlider.addEventListener('input', (evt) => {
+        state.strength = parseInt(evt.target.value, 10);
+        strengthValue.textContent = String(state.strength);
+        renderCurrentFrame(false, true);
+      });
+
+      marginSlider.addEventListener('input', (evt) => {
+        const pct = parseInt(evt.target.value, 10);
+        state.marginScale = pct / 100;
+        marginValue.textContent = `${pct}%`;
+        renderCurrentFrame(false, true);
+      });
+
+      trackingToggle.addEventListener('change', (evt) => {
+        state.trackingEnabled = evt.target.checked;
+        if (!state.trackingEnabled) shakeBadge.classList.add('hidden');
+      });
+
+      featherToggle.addEventListener('change', (evt) => {
+        state.featherEnabled = evt.target.checked;
+        renderCurrentFrame(false, true);
+      });
+
+      exportBtn.addEventListener('click', startExport);
+      cancelExportBtn.addEventListener('click', cancelExport);
+
+      // Help modal
+      function openHelp() {
+        helpModal.classList.remove('hidden');
+        helpModal.classList.add('flex');
+      }
+      function closeHelp() {
+        helpModal.classList.add('hidden');
+        helpModal.classList.remove('flex');
+      }
+      helpBtn.addEventListener('click', openHelp);
+      closeHelpBtn.addEventListener('click', closeHelp);
+      closeHelpBottomBtn.addEventListener('click', closeHelp);
+      helpModal.addEventListener('click', (evt) => {
+        if (evt.target === helpModal) closeHelp();
+      });
+
+      // ==========================================
+      // Initialize App
+      // ==========================================
+      lucide.createIcons();
+      updateModeDescription();
+      loadDemoVideo();
+    })();
+  </script>
+</body>
+</html>
